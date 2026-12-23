@@ -1,0 +1,44 @@
+# How Inkdiff pairs revisions
+
+Inkdiff compares two complete strings in memory. The result describes editorial changes. It cannot reconstruct the raw input files or prove what the author intended.
+
+## 1. Read the source
+
+The reader strips an initial UTF-8 byte order mark and normalizes CRLF and CR line endings. It tracks one-based source lines before unwrapping prose.
+
+- ATX headings with one to six hashes and Setext underlines open sections. Heading text and hierarchy matter. Equivalent heading markers, optional closing hashes, and blank lines between blocks are ignored.
+- A synthetic section at index zero owns the preamble. Each real section owns only the blocks immediately under its heading. Descendant headings have their own entries. A stack tracks parentage even when a level is skipped.
+- A paragraph’s soft wraps become spaces. Leading and trailing line whitespace is trimmed, while spaces within a line remain. Two trailing spaces or a final backslash before a continuation mark an explicit line break.
+- Simple list markers start items. Quote lines, pipe-leading table rows, reference definitions and thematic rules form separate blocks. A dash underline following ordinary prose takes precedence as a Setext heading.
+- At least three backticks or tildes open a fenced block. A closing run must use the same character, be at least as long, and have only trailing whitespace. The block keeps its delimiters, language tag, indentation and line breaks. An unclosed fence consumes the rest of the file.
+
+## 2. Pair headings
+
+Every pairing is one-to-one. First, reserve sections with equal paths and equal bodies, then equal titles and equal bodies. The exact body key includes direct blocks and direct child titles. For remaining repeated paths, prefer overlapping content. Pair remaining equal paths, followed by case-insensitive titles. Occurrence order resolves exact ties.
+
+For unmatched sections, compare the multiset of body words and direct child titles. Overlap is twice the shared token count divided by the combined token count. Repetitions count. Empty bodies provide no evidence. Also compare case-folded heading text using Python’s sequence matcher. A nearby candidate has the same heading level and a corresponding parent.
+
+A candidate qualifies at 60% content overlap, or when nearby with at least 76% title similarity, or when nearby with 50% title similarity and 36% content overlap. Greedy pairing favors content, then title similarity and proximity. A matched heading can be renamed, re-leveled and moved in one revision. These thresholds are implementation choices and may evolve.
+
+## 3. Pair blocks and identify moves
+
+1. Reserve exact pairs of the same block kind inside each matched section. For duplicates, pair in document order.
+2. Compare the remaining exact blocks across sections. A unique source and destination qualify as a move. Rules are excluded. Ambiguous duplicates stay unmatched at this stage.
+3. Within each matched section, compare remaining blocks of the same kind using the sequence similarity of case-folded tokens without whitespace. Greedily accept scores of at least 48%, preferring the higher score and then the smaller position change. Unmatched blocks become additions or removals.
+
+For both sibling headings and blocks within a section, place original indexes in revised order. One longest increasing subsequence represents the items that can stay in place. Items outside it receive move labels. Inserting a new item in front of an existing run leaves the run stationary. Several minimal explanations of a swap may exist. The choice is deterministic.
+
+A section with a new parent counts as moved. Its descendants do not all receive a move label if their own parent stays paired. A block moved across sections appears once, at its destination. An edited block can receive a move label within its section. A paragraph rewritten during a cross-section transfer will typically produce separate removal and addition events.
+
+## 4. Highlight edits
+
+Inline edits use a sequence matcher over words, numeric literals, punctuation and whitespace. For sequences longer than 600 tokens the matcher may discount highly repetitive tokens when choosing anchors. Every displayed edit still reconstructs both normalized sides.
+
+Value cues are local to a single paired heading or block. Repeated values cancel one occurrence at a time. A pure reordering of the same values is marked explicitly. The reader recognizes ordinary inline and image destinations, reference definitions, angle-bracket links and bare HTTP(S) URLs. It removes matched code spans and destinations before scanning prose for numeric literals. Times, decimal numbers, percentages and scientific notation are treated as strings. Changes to inline code or fenced blocks get a code cue.
+
+## Limits
+
+- The reader is intentionally smaller than a full Markdown implementation. Indented code, deeply nested containers, HTML blocks, YAML front matter, escaped syntax, multiline link definitions and extension-specific tables may be classified as prose. Quote wrapping and list indentation changes can affect grouping or disappear during normalization.
+- Destination extraction is heuristic. Reference usages are not resolved against definitions. Link titles and label changes still appear in the text. There is no reachability check. Numbers are literal cues and have no unit conversion, locale interpretation or factual validation.
+- A split, merged or heavily rewritten paragraph can appear as a removal and one or more additions. Repeated headings, boilerplate and short similar titles can produce a plausible but unintended pairing. Verify important matches against their source lines.
+- Candidate matching can be quadratic in unmatched sections or blocks. Sequence matching also has expensive repetitive cases. Keep this tool for ordinary document-sized revisions. For untrusted bulk workloads, enforce size and resource limits outside the process.
