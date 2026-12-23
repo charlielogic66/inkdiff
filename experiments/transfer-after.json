@@ -1,0 +1,50 @@
+{
+  "poetry": {
+    "distinct_docs": 16,
+    "eligible_excerpts": 145,
+    "groups": {
+      "known_words": {
+        "addition": 0,
+        "deletion": 0,
+        "direction": 11,
+        "hits": 11,
+        "inline_code": 0,
+        "trials": 11
+      },
+      "other_words": {
+        "addition": 0,
+        "deletion": 0,
+        "direction": 10,
+        "hits": 10,
+        "inline_code": 0,
+        "trials": 11
+      }
+    },
+    "revision": "84eeadc21f92a04d46ea769e3e39d7c902e44136",
+    "version": "2.1.3"
+  },
+  "pydantic": {
+    "distinct_docs": 85,
+    "eligible_excerpts": 314,
+    "groups": {
+      "known_words": {
+        "addition": 0,
+        "deletion": 0,
+        "direction": 22,
+        "hits": 22,
+        "inline_code": 0,
+        "trials": 22
+      },
+      "other_words": {
+        "addition": 0,
+        "deletion": 0,
+        "direction": 10,
+        "hits": 10,
+        "inline_code": 0,
+        "trials": 12
+      }
+    },
+    "revision": "5f033e46c54fea1b59b6894d6527daf49475e690",
+    "version": "v2.11.7"
+  }
+}

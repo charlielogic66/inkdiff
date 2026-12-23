@@ -52,3 +52,17 @@ class Counting(TestCase):
         self.assertEqual(counted["tagged_files"]["numbers"], 1)
         self.assertEqual(counted["block_events"]["edited"], 2)
         self.assertEqual(counted["modified_without_editorial"], 1)
+
+
+class Transfer(TestCase):
+    def test_direction_and_three_controls(self):
+        from .transfer import sample
+        counts = sample(["Run the checker before opening the document."], {"before": "after"})
+        self.assertEqual(counts, {
+            "trials": 1, "hits": 1, "direction": 1,
+            "addition": 0, "deletion": 0, "inline_code": 0,
+        })
+
+    def test_pins_counts_and_figure_are_consistent(self):
+        from .figure import ROOT, render
+        self.assertEqual((ROOT / "coverage.svg").read_text(encoding="utf-8"), render())

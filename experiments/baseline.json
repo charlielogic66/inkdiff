@@ -1,0 +1,287 @@
+{
+  "inkdiff_version": "0.2.0",
+  "projects": {
+    "mkdocs": {
+      "distinct_docs": 19,
+      "eligible_excerpts": 314,
+      "intervals": [
+        {
+          "base": "1.4.3",
+          "block_events": {
+            "added": 265,
+            "edited": 81,
+            "moved": 15,
+            "removed": 18
+          },
+          "head": "1.5.3",
+          "modified_without_editorial": 0,
+          "policy_only_files": 0,
+          "summary": {
+            "blocks": 379,
+            "editorial_files": 14,
+            "files": 14,
+            "sections": 96,
+            "statuses": {
+              "added": 0,
+              "deleted": 0,
+              "modified": 14,
+              "renamed": 0
+            },
+            "tags": {
+              "code": 68,
+              "links": 39,
+              "numbers": 27,
+              "policy": 2,
+              "structure": 37
+            }
+          },
+          "tagged_files": {
+            "code": 11,
+            "links": 13,
+            "numbers": 4,
+            "policy": 1,
+            "structure": 5
+          },
+          "untagged_editorial_files": 1
+        },
+        {
+          "base": "1.5.3",
+          "block_events": {
+            "added": 271,
+            "edited": 67,
+            "moved": 6,
+            "removed": 116
+          },
+          "head": "1.6.1",
+          "modified_without_editorial": 0,
+          "policy_only_files": 0,
+          "summary": {
+            "blocks": 459,
+            "editorial_files": 15,
+            "files": 15,
+            "sections": 96,
+            "statuses": {
+              "added": 0,
+              "deleted": 0,
+              "modified": 15,
+              "renamed": 0
+            },
+            "tags": {
+              "code": 59,
+              "links": 29,
+              "numbers": 35,
+              "policy": 1,
+              "structure": 54
+            }
+          },
+          "tagged_files": {
+            "code": 12,
+            "links": 8,
+            "numbers": 7,
+            "policy": 1,
+            "structure": 6
+          },
+          "untagged_editorial_files": 1
+        }
+      ],
+      "probes": {
+        "link": {
+          "control_hits": 0,
+          "hits": 67,
+          "target": "links",
+          "trials": 67
+        },
+        "negation": {
+          "control_hits": 0,
+          "hits": 81,
+          "target": "policy",
+          "trials": 81
+        },
+        "number": {
+          "control_hits": 0,
+          "hits": 8,
+          "target": "numbers",
+          "trials": 8
+        },
+        "opposite": {
+          "control_hits": 0,
+          "hits": 0,
+          "target": "policy",
+          "trials": 17
+        },
+        "wrap": {
+          "control_hits": 0,
+          "hits": 153,
+          "target": "unchanged",
+          "trials": 153
+        }
+      },
+      "versions": {
+        "1.4.3": "3d1b0113c2e3785c59f263c1bff9a76382dc883e",
+        "1.5.3": "00b648f0884244a139f034554b59a032113176f6",
+        "1.6.1": "bb7e8b62185b11d9f59bb7f50b13c15134f62f8a"
+      }
+    },
+    "uv": {
+      "distinct_docs": 73,
+      "eligible_excerpts": 726,
+      "intervals": [
+        {
+          "base": "0.6.0",
+          "block_events": {
+            "added": 3758,
+            "edited": 1591,
+            "moved": 137,
+            "removed": 2920
+          },
+          "head": "0.7.0",
+          "modified_without_editorial": 0,
+          "policy_only_files": 0,
+          "summary": {
+            "blocks": 8280,
+            "editorial_files": 49,
+            "files": 49,
+            "sections": 1730,
+            "statuses": {
+              "added": 8,
+              "deleted": 0,
+              "modified": 41,
+              "renamed": 0
+            },
+            "tags": {
+              "code": 1092,
+              "links": 1274,
+              "numbers": 1556,
+              "policy": 51,
+              "structure": 1644
+            }
+          },
+          "tagged_files": {
+            "code": 42,
+            "links": 29,
+            "numbers": 19,
+            "policy": 9,
+            "structure": 31
+          },
+          "untagged_editorial_files": 4
+        },
+        {
+          "base": "0.7.0",
+          "block_events": {
+            "added": 873,
+            "edited": 168,
+            "moved": 5,
+            "removed": 3857
+          },
+          "head": "0.8.0",
+          "modified_without_editorial": 0,
+          "policy_only_files": 0,
+          "summary": {
+            "blocks": 4901,
+            "editorial_files": 53,
+            "files": 54,
+            "sections": 312,
+            "statuses": {
+              "added": 4,
+              "deleted": 1,
+              "modified": 44,
+              "renamed": 5
+            },
+            "tags": {
+              "code": 170,
+              "links": 188,
+              "numbers": 172,
+              "policy": 13,
+              "structure": 187
+            }
+          },
+          "tagged_files": {
+            "code": 41,
+            "links": 31,
+            "numbers": 16,
+            "policy": 10,
+            "structure": 25
+          },
+          "untagged_editorial_files": 7
+        },
+        {
+          "base": "0.8.0",
+          "block_events": {
+            "added": 1016,
+            "edited": 281,
+            "moved": 61,
+            "removed": 254
+          },
+          "head": "0.9.0",
+          "modified_without_editorial": 0,
+          "policy_only_files": 0,
+          "summary": {
+            "blocks": 1568,
+            "editorial_files": 53,
+            "files": 53,
+            "sections": 483,
+            "statuses": {
+              "added": 13,
+              "deleted": 1,
+              "modified": 38,
+              "renamed": 1
+            },
+            "tags": {
+              "code": 292,
+              "links": 260,
+              "numbers": 278,
+              "policy": 51,
+              "structure": 387
+            }
+          },
+          "tagged_files": {
+            "code": 39,
+            "links": 30,
+            "numbers": 12,
+            "policy": 5,
+            "structure": 35
+          },
+          "untagged_editorial_files": 3
+        }
+      ],
+      "probes": {
+        "link": {
+          "control_hits": 0,
+          "hits": 227,
+          "target": "links",
+          "trials": 227
+        },
+        "negation": {
+          "control_hits": 0,
+          "hits": 205,
+          "target": "policy",
+          "trials": 205
+        },
+        "number": {
+          "control_hits": 0,
+          "hits": 5,
+          "target": "numbers",
+          "trials": 5
+        },
+        "opposite": {
+          "control_hits": 0,
+          "hits": 0,
+          "target": "policy",
+          "trials": 38
+        },
+        "wrap": {
+          "control_hits": 0,
+          "hits": 495,
+          "target": "unchanged",
+          "trials": 495
+        }
+      },
+      "versions": {
+        "0.6.0": "591f38c25e577d29bb4fd0dde7cdb614f3129bfc",
+        "0.7.0": "62bca8c34ca5bd192dffc923552e80056588e05b",
+        "0.8.0": "0b23572941e271086485227f7c2b5c440062660f",
+        "0.9.0": "39b6886536b20a239453b9abce590bbadd99a314"
+      }
+    }
+  }
+}

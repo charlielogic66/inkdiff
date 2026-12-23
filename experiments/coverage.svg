@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 385" role="img" aria-labelledby="title desc">
+<title id="title">How often did word substitutions trigger the policy cue?</title>
+<desc id="desc">Development, Original pairs. Baseline 0 of 55. Revised 55 of 55. New projects, Original pairs. Baseline 0 of 33. Revised 33 of 33. New projects, Additional pairs. Baseline 0 of 23. Revised 20 of 23.</desc>
+<rect width="900" height="385" rx="16" fill="#f6f4eb"/>
+<g fill="#143f38" font-family="Arial, sans-serif">
+<text x="32" y="35" font-size="13" letter-spacing="2" font-weight="bold">INKDIFF   /   CONTROLLED EDITS</text>
+<text x="32" y="78" font-family="Georgia, serif" font-size="31">Which substitutions triggered the policy cue?</text>
+<g font-size="14" fill="#34564d" font-weight="bold">
+<text x="32" y="124">Documents</text><text x="210" y="124">Words</text>
+<text x="457" y="124" text-anchor="end">Baseline</text>
+<text x="500" y="124">Revised detector</text>
+<text x="866" y="124" text-anchor="end">Hits / trials</text></g>
+<path d="M32 138h836" stroke="#c9d2c8"/>
+<g font-size="18">
+<text x="32" y="170">Development</text><text x="210" y="170">Original pairs</text>
+<text x="457" y="170" text-anchor="end">0 / 55</text>
+<rect x="500" y="154" width="245" height="18" rx="4" fill="#dce3db"/>
+<rect x="500" y="154" width="245.000" height="18" rx="4" fill="#16715e"/>
+<text x="866" y="170" text-anchor="end" font-weight="bold">55 / 55</text></g>
+<path d="M32 196h836" stroke="#c9d2c8"/>
+<g font-size="18">
+<text x="32" y="228">New projects</text><text x="210" y="228">Original pairs</text>
+<text x="457" y="228" text-anchor="end">0 / 33</text>
+<rect x="500" y="212" width="245" height="18" rx="4" fill="#dce3db"/>
+<rect x="500" y="212" width="245.000" height="18" rx="4" fill="#16715e"/>
+<text x="866" y="228" text-anchor="end" font-weight="bold">33 / 33</text></g>
+<path d="M32 254h836" stroke="#c9d2c8"/>
+<g font-size="18">
+<text x="32" y="286">New projects</text><text x="210" y="286">Additional pairs</text>
+<text x="457" y="286" text-anchor="end">0 / 23</text>
+<rect x="500" y="270" width="245" height="18" rx="4" fill="#dce3db"/>
+<rect x="500" y="270" width="213.043" height="18" rx="4" fill="#16715e"/>
+<text x="866" y="286" text-anchor="end" font-weight="bold">20 / 23</text></g>
+<path d="M32 312h836" stroke="#c9d2c8"/>
+<g fill="#34564d" font-size="15">
+<text x="32" y="338">Development uses MkDocs and uv. The other two rows use Poetry and Pydantic.</text>
+<text x="32" y="361">Each trial swaps one word in an excerpt. The bar shows the share with a policy cue.</text>
+</g></g></svg>
