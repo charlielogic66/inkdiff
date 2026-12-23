@@ -2,7 +2,7 @@
 
 `inkdiff.compare(before: str, after: str, *, before_label: str = "Before", after_label: str = "After") -> dict` accepts Markdown strings. The command-line equivalent reads two UTF-8 files and uses their base names as labels. Both produce the same JSON-compatible shape. A report has no timestamp, generated identifier or absolute source path supplied by the CLI.
 
-Use `schema_version` to select a parser. Consumers should ignore unknown fields and treat object key order as insignificant. The text and HTML layouts are presentation formats. For automation, read JSON.
+Use `schema_version` to select a parser. Consumers should ignore unknown fields and treat object key order as insignificant. The text and HTML layouts are presentation formats. For automation, read JSON. Repository comparisons use a [Git envelope](git.md#json-contract) with one of these reports per file.
 
 ```sh
 python3 -m inkdiff examples/field-guide-v1.md examples/field-guide-v2.md --format json -o review.json
@@ -32,7 +32,7 @@ The summary for the field guide example is shown below.
 
 - `sections` counts section entries, including a preamble or a changed heading with no block findings. A section whose only change is sending a block elsewhere has no entry unless it also has a heading change.
 - `blocks` counts block events once each. `block_changes` counts membership of each flag. An edited and moved event contributes to two counts.
-- `tags` counts sections containing each review tag. Multiple findings under a single heading contribute just once to each applicable tag. All four counters in each count object are present even when zero.
+- `tags` counts sections containing each review tag. Multiple findings under a single heading contribute just once to each applicable tag. The four original counters are present even when zero. The optional `policy` count appears only when positive in a single-document report. Use `summary["tags"].get("policy", 0)` in Python.
 
 ## Section entries
 
@@ -76,5 +76,13 @@ The `edits` array contains ordered objects with `op` and `text`. Operations are 
 ```json
 {"numbers": {"removed": ["12"], "added": ["8"]}}
 ```
+
+Edited prose can also have a `policy` signal. It uses the same arrays and optional `reordered` flag, with lowercase English markers, normalized apostrophes and [paired word reversals](method.md#5-review-obligations-and-exceptions). For example, changing “Visitors must sign in” to “Visitors may sign in” gives the following object.
+
+```json
+{"policy": {"removed": ["must"], "added": ["may"]}}
+```
+
+The cue records a lexical change. See [the matching rules](method.md#5-review-obligations-and-exceptions) for exclusions and examples.
 
 JSON contains untrusted source text. Escape it for the destination when building a viewer. No part of this contract requires submitting text to a service or fetching any referenced destination.

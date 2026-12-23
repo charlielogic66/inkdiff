@@ -1,14 +1,40 @@
 # Inkdiff
 
-Review a Markdown revision by section. Find the changed meeting time, the link that now points somewhere else, and the paragraph that moved intact to the appendix.
+Review Markdown changes across a Git branch or between two drafts. Find the sentence where *may* became *must not*, trace a moved paragraph, and see when a link changed behind an unchanged label.
 
-[Download the example HTML report](https://github.com/charlielogic66/inkdiff/releases/latest/download/inkdiff.html) · [Get the Python wheel](https://github.com/charlielogic66/inkdiff/releases/latest)
+[Download the Git review](https://github.com/charlielogic66/inkdiff/releases/latest/download/git-review.html) · [Single-document review](https://github.com/charlielogic66/inkdiff/releases/latest/download/inkdiff.html) · [Python wheel](https://github.com/charlielogic66/inkdiff/releases/latest)
 
-![Reviewing changes in the field guide](docs/preview.png)
+![Reviewing six changed files and an edited obligation in the Git viewer](docs/preview.png)
 
-Inkdiff reads two local UTF-8 files. It groups changes under their headings, ignores soft line wrapping, and shows source line numbers for both drafts. Use the terminal for a quick pass, save a standalone HTML review, or read the same findings as JSON.
+Python 3.10+ · Standard library at runtime · Git required only for repository comparisons
 
-**Python 3.10+ · Standard library at runtime · No network access**
+## Review a branch
+
+Inside a local checkout with the [command installed](#install-the-command), compare the latest commit with its parent. This reads committed blobs directly. The index and working files can contain unrelated edits.
+
+```sh
+inkdiff --git HEAD^ HEAD --summary
+inkdiff --git HEAD^ HEAD -f html -o changes.html
+```
+
+Open the HTML file locally. Select **Policy** to review changed obligations, exceptions and selected reversals such as *enable* → *disable*. Select **Numbers** to check quantities and deadlines, or search for the original wording across files. The filter counts describe changed sections. The four totals at the top count file statuses.
+
+To review a topic branch from its common ancestor with `main`, use a merge base. This example exits with status 1 only for detected policy or link changes and writes every finding to JSON.
+
+```sh
+base=$(git merge-base main HEAD) && \
+  inkdiff --git "$base" HEAD -f json -o findings.json --fail-on policy --fail-on links
+```
+
+See [Git and CI workflows](docs/git.md) for file selection, rename detection, exit codes and the JSON contract.
+
+## What can the policy filter miss?
+
+We tested a simple failure case by changing a single word in existing documentation. An early version detected negation but missed all 55 development substitutions involving words such as *before* and *after*. We used those failures to add a rule for opposite words surrounded by unchanged text.
+
+In new excerpts from Poetry and Pydantic, the revised rule detected all 33 edits using the original word pairs and **20 of 23** involving additional pairs. These counts measure controlled edits. The [study](experiments/README.md) separates those tests from observations of real release changes and explains why a clean filter still needs human review.
+
+![Policy cue coverage for controlled word substitutions](experiments/coverage.svg)
 
 ## Try a revision
 
@@ -52,12 +78,12 @@ inkdiff --help
 | Export structured findings | `inkdiff old.md new.md -f json -o review.json` |
 | Return a status for editorial changes | `inkdiff old.md new.md --check` |
 
-The default format is `text`. Use `-f` or `--format` to choose `text`, `json`, or `html`. Output goes to standard output unless you pass `-o` or `--output`. An existing output file is replaced. Both input paths and aliases of them are protected. Text sent to a terminal uses color unless `--no-color` or the `NO_COLOR` environment variable is set. Use `--summary` with text only.
+The default format is `text`. Use `-f` or `--format` to choose `text`, `json`, or `html`. Output goes to standard output unless you pass `-o` or `--output`. **Since 0.2, output paths must be new.** Choose a fresh path for each run. Existing files, hard links and symlinks are protected. Text sent to a terminal uses color unless `--no-color` or the `NO_COLOR` environment variable is set. Use `--summary` with text only.
 
 | Exit code | Meaning |
 | --- | --- |
-| `0` | Report produced. With `--check`, the two drafts agree under Inkdiff’s comparison rules. |
-| `1` | `--check` found changes. The report is still written. |
+| `0` | Report produced. With a check enabled, no selected finding was detected. |
+| `1` | `--check` found changes or `--fail-on` matched. The report is still written. |
 | `2` | Invalid arguments, unreadable input, invalid UTF-8, or a file output error. |
 
 ## What the examples cover
@@ -95,4 +121,4 @@ Inkdiff compares normalized Markdown source. The reader recognizes conventional 
 python3 -m unittest discover -v
 ```
 
-The suite exercises the parser, matching, value extraction, HTML escaping and content policy, terminal rendering, and the command as a subprocess. It uses only the Python standard library.
+The suite exercises the parser, matching, value extraction, HTML escaping and content policy, terminal rendering, and the command as a subprocess. Git integration tests create isolated temporary repositories and are skipped when Git is unavailable.

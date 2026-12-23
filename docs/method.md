@@ -36,6 +36,18 @@ Inline edits use a sequence matcher over words, numeric literals, punctuation an
 
 Value cues are local to a single paired heading or block. Repeated values cancel one occurrence at a time. A pure reordering of the same values is marked explicitly. The reader recognizes ordinary inline and image destinations, reference definitions, angle-bracket links and bare HTTP(S) URLs. It removes matched code spans and destinations before scanning prose for numeric literals. Times, decimal numbers, percentages and scientific notation are treated as strings. Changes to inline code or fenced blocks get a code cue.
 
+## 5. Review obligations and exceptions
+
+“Members may request access” and “Members may **not** request access” differ by one word. The **Policy** filter surfaces the added `not` beside the sentence. It compares the ordered sequence of English markers in paired, edited paragraphs, list items, quotations and table rows. The cue needs a before and after statement. Whole-block additions and deletions, headings and reference definitions are excluded.
+
+The vocabulary covers `must`, `shall`, `should`, `may`, `can`, `cannot`, `required`, `mandatory`, `optional`, `recommended`, `allowed`, `prohibited`, `forbidden`, `not`, `no`, `never`, `without`, `only`, `except`, `unless` and common negative contractions such as `can't`. The scan ignores code spans, recognized link destinations and numeric dates such as `May 12` or `2 May`. It folds case and converts curly apostrophes to straight ones. A change from `must` to `MUST` still appears in the text diff.
+
+A second rule checks 35 word pairs in [the source vocabulary](../inkdiff/text.py). Examples include `before` ↔ `after`, `include` ↔ `exclude` and `enabled` ↔ `disabled`. The reader aligns case-folded words without punctuation. Only a one-word replacement next to an unchanged word qualifies. A lone occurrence of `include`, a new clause with `exclude` and a change to an inline code sample do not qualify. Adjacent changes can hide a reversal. In “may include” → “must exclude,” the modal edit still registers, but the two adjacent replacements prevent independent pairing of the verbs.
+
+The first vocabulary missed the direct reversals in a controlled experiment. We used these results when choosing the second rule. Treat those examples as development data. See [the experiment](../experiments/README.md) for the comparison and its limits.
+
+Read the full sentence before acting. A reference to the month of May can still match, and changing the target of an obligation can leave the marker sequence untouched. For example, “Staff must approve refunds” and “Managers must approve refunds” have the same marker. A heavily rewritten rule that no longer pairs can also escape this filter.
+
 ## Limits
 
 - The reader is intentionally smaller than a full Markdown implementation. Indented code, deeply nested containers, HTML blocks, YAML front matter, escaped syntax, multiline link definitions and extension-specific tables may be classified as prose. Quote wrapping and list indentation changes can affect grouping or disappear during normalization.
