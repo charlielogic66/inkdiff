@@ -35,8 +35,12 @@ def movement(entry):
     if "moved" not in entry["changes"]:
         return ""
     if "kind" in entry:
-        return f"From {path(before)} · block {before['index'] + 1} → {after['index'] + 1}"
-    return f"From {path(before)} · section {before['index']} → {after['index']}"
+        if before["path"] != after["path"]:
+            return f"From {path(before)} · block {before['index'] + 1}"
+        return f"Block {before['index'] + 1} → {after['index'] + 1}"
+    if before["path"][:-1] != after["path"][:-1]:
+        return f"From {path(before)}"
+    return f"Section {before['index']} → {after['index']}"
 
 
 def section_flags(entry):
@@ -70,14 +74,26 @@ def render_text(report: dict, *, color=False, width=90, summary_only=False) -> s
     stats = report["summary"]
     if not report["changed"]:
         return "\n".join(lines + ["No editorial changes."])
-    lines.append("  ·  ".join((counts(stats["sections"], "section"), counts(stats["blocks"], "block"),
-                              *(f"{n} {key}" for key, n in stats["block_changes"].items() if n))))
+    lines.append(
+        "  ·  ".join(
+            (
+                counts(stats["sections"], "section"),
+                counts(stats["blocks"], "block"),
+                *(f"{n} {key}" for key, n in stats["block_changes"].items() if n),
+            )
+        )
+    )
     lines.append("Sections to check   " + "   ".join(f"{k} {v}" for k, v in stats["tags"].items()))
 
     def write(prefix, text, color_code="0"):
         for line in text.split("\n"):
-            chunks = textwrap.wrap(printable(line), max(20, width - len(prefix)), replace_whitespace=False,
-                                   drop_whitespace=False, break_on_hyphens=False) or [""]
+            chunks = textwrap.wrap(
+                printable(line),
+                max(20, width - len(prefix)),
+                replace_whitespace=False,
+                drop_whitespace=False,
+                break_on_hyphens=False,
+            ) or [""]
             lines.extend(paint(prefix + chunk, color_code) for chunk in chunks)
 
     def cues(event):
@@ -94,7 +110,11 @@ def render_text(report: dict, *, color=False, width=90, summary_only=False) -> s
         lines.append("")
         write(f"{n:02}  ", heading, "1;36")
         flags = section_flags(entry)
-        if "code" in entry["signals"]:
+        if summary_only:
+            flags.extend(tag for tag in entry["tags"] if tag != "structure")
+            if "structure" in entry["tags"] and not entry["changes"]:
+                flags.append("blocks moved")
+        elif "code" in entry["signals"]:
             flags.append("code")
         write("    ", "  ·  ".join([f"{location(before)} → {location(after)}", *flags]), "2")
         if summary_only:

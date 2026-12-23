@@ -88,7 +88,7 @@ def parse(markdown: str) -> list[Section]:
                 index += 1
                 if closer.fullmatch(lines[index - 1]):
                     break
-            code = "\n".join(lines[start - 1:index])
+            code = "\n".join(lines[start - 1 : index])
             sections[-1].blocks.append(Block("code", code, start, index))
             continue
         atx = _ATX.match(line)
@@ -107,7 +107,9 @@ def parse(markdown: str) -> list[Section]:
             kind = "item"
         elif _REFERENCE.match(line) or _RULE.match(line) or _TABLE.match(line):
             flush(index - 1)
-            kind = "reference" if _REFERENCE.match(line) else "table" if _TABLE.match(line) else "rule"
+            kind = (
+                "reference" if _REFERENCE.match(line) else "table" if _TABLE.match(line) else "rule"
+            )
             pending.append(line)
             flush(index)
             continue

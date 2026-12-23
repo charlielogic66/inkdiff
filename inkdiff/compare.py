@@ -13,8 +13,13 @@ def _section_ref(sections, index):
     if index is None:
         return None
     section = sections[index]
-    return {"index": index, "title": section.title, "path": list(section.path),
-            "level": section.level, "line": section.line}
+    return {
+        "index": index,
+        "title": section.title,
+        "path": list(section.path),
+        "level": section.level,
+        "line": section.line,
+    }
 
 
 def _block_ref(sections, position):
@@ -22,8 +27,14 @@ def _block_ref(sections, position):
         return None
     section, index = position
     block = sections[section].blocks[index]
-    return {"section": section, "path": list(sections[section].path), "index": index,
-            "line": block.line, "end": block.end, "text": block.text}
+    return {
+        "section": section,
+        "path": list(sections[section].path),
+        "index": index,
+        "line": block.line,
+        "end": block.end,
+        "text": block.text,
+    }
 
 
 def _block_change(old, new, source, target, moved):
@@ -39,8 +50,14 @@ def _block_change(old, new, source, target, moved):
         flags.append("moved")
     if not flags:
         return None
-    return {"kind": kind, "before": before, "after": after, "changes": flags,
-            "signals": signals(left, right, kind == "code"), "edits": edits(left, right)}
+    return {
+        "kind": kind,
+        "before": before,
+        "after": after,
+        "changes": flags,
+        "signals": signals(left, right, kind == "code"),
+        "edits": edits(left, right),
+    }
 
 
 def _section_changes(before, after, moved):
@@ -58,8 +75,9 @@ def _section_changes(before, after, moved):
     return changes
 
 
-def compare(before: str, after: str, *, before_label: str = "Before",
-            after_label: str = "After") -> dict:
+def compare(
+    before: str, after: str, *, before_label: str = "Before", after_label: str = "After"
+) -> dict:
     """Return a versioned, JSON-compatible review of two Markdown strings."""
     old, new = parse(before), parse(after)
     sections, moved_sections = match_sections(old, new)
@@ -96,19 +114,39 @@ def compare(before: str, after: str, *, before_label: str = "Before",
             tags.update(event["signals"])
             if "moved" in event["changes"]:
                 tags.add("structure")
-        entries.append({"before": left, "after": right, "changes": changes,
-                        "edits": edits(old_title, new_title), "signals": cues,
-                        "tags": sorted(tags), "blocks": events})
+        entries.append(
+            {
+                "before": left,
+                "after": right,
+                "changes": changes,
+                "edits": edits(old_title, new_title),
+                "signals": cues,
+                "tags": sorted(tags),
+                "blocks": events,
+            }
+        )
 
-    block_counts = Counter(flag for entry in entries for event in entry["blocks"]
-                           for flag in event["changes"])
+    block_counts = Counter(
+        flag for entry in entries for event in entry["blocks"] for flag in event["changes"]
+    )
     summary = {
         "sections": len(entries),
         "blocks": sum(len(entry["blocks"]) for entry in entries),
-        "block_changes": {key: block_counts[key] for key in ("added", "removed", "edited", "moved")},
-        "tags": {tag: sum(tag in entry["tags"] for entry in entries)
-                 for tag in ("structure", "numbers", "links", "code")},
+        "block_changes": {
+            key: block_counts[key] for key in ("added", "removed", "edited", "moved")
+        },
+        "tags": {
+            tag: sum(tag in entry["tags"] for entry in entries)
+            for tag in ("structure", "numbers", "links", "code")
+        },
     }
     title = next((s.title for s in new if s.level == 1), "")
-    return {"schema_version": 1, "title": title, "before_label": before_label, "after_label": after_label,
-            "changed": bool(entries), "summary": summary, "sections": entries}
+    return {
+        "schema_version": 1,
+        "title": title,
+        "before_label": before_label,
+        "after_label": after_label,
+        "changed": bool(entries),
+        "summary": summary,
+        "sections": entries,
+    }

@@ -22,6 +22,7 @@ header{background:var(--forest);color:white}
 .actions button:hover{background:#ffffff20}
 .hero{padding:38px 0;gap:30px}
 .eyebrow,.sectionno,.rowhead,.kicker{font:600 11px/1.5 var(--mono);text-transform:uppercase;letter-spacing:1.6px}
+.hero>div:first-child{min-width:0;max-width:100%}
 .eyebrow{color:var(--brick)}
 h1,h2,h3,p{margin:0}
 h1,h2,h3{font-family:var(--serif);color:var(--forest);font-weight:normal;overflow-wrap:anywhere}
@@ -59,7 +60,7 @@ article,.empty{background:var(--card);border:1px solid var(--line);border-radius
 .empty p{margin-top:8px;color:var(--muted)}
 .sectionhead{padding:24px 28px 22px}
 .meta{justify-content:space-between;margin-bottom:9px;color:var(--muted)}
-.sectionno{color:#53736b}
+.sectionno{color:#53736b;overflow-wrap:anywhere;min-width:0}
 .line{font:12px var(--mono);color:var(--muted);text-transform:none;letter-spacing:0}
 h2{font-size:30px;letter-spacing:-.025em;line-height:1.2}
 .chips{margin-top:12px}
@@ -87,7 +88,7 @@ body[data-mode=split] .split{display:grid}
 body[data-mode=split] .inline{display:none}
 footer{padding:22px 0;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
 @media(max-width:960px){.layout{grid-template-columns:200px minmax(0,1fr);gap:20px}.metrics{gap:16px}.stat{padding-left:12px}.hero{align-items:start;flex-direction:column;gap:22px}.stat:first-child{padding-left:0;border:0}.stat b{font-size:30px}}
-@media(max-width:720px){.layout{display:block;padding-top:15px}aside{position:static;max-height:none;margin-bottom:17px}nav{display:flex;overflow:auto}nav a{white-space:nowrap}aside p,.actions span{display:none}.hero{padding:25px 0}.sectionhead,.block{padding:17px}.filters button{padding:6px 8px}.diff{font-size:18px}.split{grid-template-columns:minmax(0,1fr)}.stat{font-size:12px}.metrics{gap:13px}.stat b{font-size:26px}.tools{margin-bottom:15px}}
+@media(max-width:720px){.layout{display:block;padding-top:15px}aside{position:static;max-height:none;margin-bottom:17px}nav{display:flex;overflow:auto}nav a{white-space:nowrap}.metrics{flex-wrap:wrap}aside p,.actions span{display:none}.hero{padding:25px 0}.sectionhead,.block{padding:17px}.filters button{padding:6px 8px}.diff{font-size:18px}.split{grid-template-columns:minmax(0,1fr)}.stat{font-size:12px}.metrics{gap:13px}.stat b{font-size:26px}.tools{margin-bottom:15px}}
 @media print{body{background:white}.wrap{width:100%}header,aside,.js .js-only:not([hidden]){display:none!important}.layout{display:block}.block,.sectionhead{break-inside:avoid}ins{text-decoration:underline}.hero{padding:0 0 18px}.diff{font-size:13pt}}
 """
 
@@ -99,14 +100,18 @@ JS = """
   if (!cards.length) return;
   const field = document.getElementById('search');
   let category = 'all';
+  let selected = null;
   const visible = () => cards.filter(card => !card.hidden);
   function highlight() {
     const shown = visible();
-    const current = shown.filter(el => el.getBoundingClientRect().top <= 100).pop() || shown[0];
+    const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+    if (!atEnd) selected = null;
+    const current = selected || shown.filter(el => el.getBoundingClientRect().top <= 100).pop() || shown[0];
     links.forEach(a => a.setAttribute('aria-current', String(a.hash === '#' + current?.id)));
     return current;
   }
   function filter() {
+    selected = null;
     const term = field.value.trim().toLowerCase();
     cards.forEach((el, i) => {
       const tag = category === 'all' || el.dataset.tags.split(' ').includes(category);
@@ -132,6 +137,10 @@ JS = """
     document.body.dataset.mode = b.dataset.view;
     select(modes, b);
   }));
+  links.forEach((link, i) => link.addEventListener('click', () => {
+    selected = cards[i];
+    requestAnimationFrame(highlight);
+  }));
   field.addEventListener('input', filter);
   document.getElementById('print').addEventListener('click', () => window.print());
   window.addEventListener('scroll', highlight, {passive:true});
@@ -141,7 +150,12 @@ JS = """
     if (!['j','k'].includes(e.key)) return;
     const shown = visible();
     const i = shown.indexOf(highlight());
-    shown[i + (e.key === 'j' ? 1 : -1)]?.scrollIntoView();
+    const next = shown[i + (e.key === 'j' ? 1 : -1)];
+    if (next) {
+      selected = next;
+      next.scrollIntoView();
+      highlight();
+    }
   });
   document.documentElement.classList.add('js');
   filter();

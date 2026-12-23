@@ -5,7 +5,16 @@ from hashlib import sha256
 from html import escape
 
 from .page import CSS, JS
-from .terminal import counts, location, movement, path, printable, review_values, section_flags, title
+from .terminal import (
+    counts,
+    location,
+    movement,
+    path,
+    printable,
+    review_values,
+    section_flags,
+    title,
+)
 
 
 def _safe(text):
@@ -32,7 +41,9 @@ def _details(event):
     if move := movement(event):
         result.append(f'<p class="motion">↳ {_safe(move)}</p>')
     for key, value in review_values(event["signals"]):
-        result.append(f'<p class="signal"><strong>{key.title()}</strong><code>{_safe(value)}</code></p>')
+        result.append(
+            f'<p class="signal"><strong>{key.title()}</strong><code>{_safe(value)}</code></p>'
+        )
     if event["signals"].get("code") and event.get("kind") != "code":
         result.append('<p class="signal"><strong>Inline code changed</strong></p>')
     return "".join(result)
@@ -61,8 +72,9 @@ def _article(number, event):
     name = _safe(title(ref))
     if "renamed" in event["changes"]:
         name = _inline(event)
-    flags = "".join(f'<span class="{_safe(flag)}">{_safe(flag.title())}</span>'
-                    for flag in section_flags(event))
+    flags = "".join(
+        f'<span class="{_safe(flag)}">{_safe(flag.title())}</span>' for flag in section_flags(event)
+    )
     chips = f'<div class="chips">{flags}</div>' if flags else ""
     parent = " / ".join(ref["path"][:-1])
     # Show ancestors for nested sections whose names may repeat.
@@ -81,8 +93,10 @@ def _navigation(entries):
     links = []
     for n, entry in enumerate(entries, 1):
         ref = entry["after"] or entry["before"]
-        links.append(f'<a href="#section-{n}" title="{_safe(path(ref))}">'
-                     f'<span>{n:02}</span>{_safe(title(ref))}</a>')
+        links.append(
+            f'<a href="#section-{n}" title="{_safe(path(ref))}">'
+            f"<span>{n:02}</span>{_safe(title(ref))}</a>"
+        )
     return f"""
     <aside>
       <div class="subline"><div class="kicker">Sections</div>
@@ -94,9 +108,13 @@ def _navigation(entries):
 
 
 def _tools(stats):
-    filters = [f'<button data-filter="all" aria-pressed="true">All <span>{stats["sections"]}</span></button>']
+    filters = [
+        f'<button data-filter="all" aria-pressed="true">All <span>{stats["sections"]}</span></button>'
+    ]
     for tag, count in stats["tags"].items():
-        filters.append(f'<button data-filter="{tag}" aria-pressed="false">{tag.title()} <span>{count}</span></button>')
+        filters.append(
+            f'<button data-filter="{tag}" aria-pressed="false">{tag.title()} <span>{count}</span></button>'
+        )
     return f"""
     <div class="tools js-only">
       <div class="filters" role="group" aria-label="Filter sections">{''.join(filters)}</div>
@@ -118,14 +136,18 @@ def render_html(report: dict) -> str:
     stats, entries = report["summary"], report["sections"]
     labels = [_safe(report[key]) for key in ("before_label", "after_label")]
     heading = _safe(report["title"] or "Revision review")
-    metrics = "".join(f'<div class="stat"><b>{stats["block_changes"][key]}</b>{key.title()}</div>'
-                      for key in ("edited", "added", "removed", "moved"))
+    metrics = "".join(
+        f'<div class="stat"><b>{stats["block_changes"][key]}</b>{key.title()}</div>'
+        for key in ("edited", "added", "removed", "moved")
+    )
     if entries:
         body = _navigation(entries) + "<main>" + _tools(stats)
         body += "".join(_article(n, entry) for n, entry in enumerate(entries, 1)) + "</main>"
     else:
-        body = ('<main class="empty"><h2>No editorial changes</h2>'
-                '<p>The section structure and normalized blocks match.</p></main>')
+        body = (
+            '<main class="empty"><h2>No editorial changes</h2>'
+            "<p>The section structure and normalized blocks match.</p></main>"
+        )
     return f"""<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">

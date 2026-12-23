@@ -27,35 +27,55 @@ def _write(path, output, inputs):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        prog="inkdiff", description="Review two Markdown revisions by section and paragraph.",
-        epilog="Exit codes: 0 success, 1 changes with --check, 2 usage or file error.")
+        prog="inkdiff",
+        description="Review two Markdown revisions by section and paragraph.",
+        epilog="Returns 0 on success, 1 for changes with --check, and 2 for usage or file errors.",
+    )
     parser.add_argument("before", type=Path, help="original Markdown file, UTF-8")
     parser.add_argument("after", type=Path, help="revised Markdown file, UTF-8")
-    parser.add_argument("-f", "--format", choices=("text", "json", "html"), default="text",
-                        help="report format (default: text)")
+    parser.add_argument(
+        "-f",
+        "--format",
+        choices=("text", "json", "html"),
+        default="text",
+        help="report format (defaults to text)",
+    )
     parser.add_argument("-o", "--output", type=Path, help="write to this file instead of stdout")
     parser.add_argument("--summary", action="store_true", help="only list affected sections (text)")
-    parser.add_argument("--check", action="store_true", help="exit 1 if there are editorial changes")
+    parser.add_argument(
+        "--check", action="store_true", help="exit 1 if there are editorial changes"
+    )
     parser.add_argument("--no-color", action="store_true", help="disable terminal colors")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = parser.parse_args(argv)
     if args.summary and args.format != "text":
         parser.error("--summary requires --format text")
     try:
-        report = compare(_read(args.before), _read(args.after),
-                         before_label=args.before.name, after_label=args.after.name)
+        report = compare(
+            _read(args.before),
+            _read(args.after),
+            before_label=args.before.name,
+            after_label=args.after.name,
+        )
         if args.format == "json":
             output = json.dumps(report, ensure_ascii=False, indent=2)
         elif args.format == "html":
             from .html import render_html
+
             output = render_html(report)
         else:
             tty = sys.stdout.isatty() and not args.output
-            output = render_text(report, summary_only=args.summary,
-                                 color=tty and not args.no_color and "NO_COLOR" not in os.environ,
-                                 width=shutil.get_terminal_size().columns if tty else 90)
+            output = render_text(
+                report,
+                summary_only=args.summary,
+                color=tty and not args.no_color and "NO_COLOR" not in os.environ,
+                width=shutil.get_terminal_size().columns if tty else 90,
+            )
         if args.output:
             _write(args.output, output + "\n", (args.before, args.after))
+        elif not sys.stdout.isatty() and hasattr(sys.stdout, "buffer"):
+            # Redirected reports always use UTF-8, including on legacy locales.
+            sys.stdout.buffer.write((output + "\n").encode("utf-8"))
         else:
             print(output)
     except BrokenPipeError:

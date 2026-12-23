@@ -6,8 +6,9 @@ import re
 from collections import Counter
 from difflib import SequenceMatcher
 
-_TOKEN = re.compile(r"\d+(?:[.,:]\d+)*%?|[^\W\d_]+(?:['’][^\W\d_]+)*|[ \t]+|.", re.S)
-_NUMBER = re.compile(r"(?<![\w.])[-+−]?\d+(?:[.,:]\d+)*%?")
+_VALUE = r"(?:\d+(?:[.,:]\d+)*|\.\d+)(?:[eE][+-]?\d+)?%?"
+_TOKEN = re.compile(_VALUE + r"|[^\W\d_]+(?:['’][^\W\d_]+)*|[ \t]+|.", re.S)
+_NUMBER = re.compile(r"(?<![\w.])[-+−]?" + _VALUE)
 _TICKS = re.compile(r"`+")
 _DESTINATION = re.compile(
     r"(?P<inline>\]\([ \t]*)|(?P<definition>^\[[^\]\n]+\]:[ \t]*)"
@@ -22,6 +23,8 @@ def tokens(text: str) -> list[str]:
 
 def edits(before: str, after: str) -> list[dict]:
     """Produce a stream that reconstructs each normalized side without offsets."""
+    if before == after:
+        return [{"op": "equal", "text": before}] if before else []
     left, right = tokens(before), tokens(after)
     matcher = SequenceMatcher(None, left, right, autojunk=max(len(left), len(right)) > 600)
     chunks = []
@@ -71,8 +74,8 @@ def _inline_code(text: str) -> tuple[list[str], str]:
         if tick.start() < pos or tick.start() not in closing:
             continue
         closer = closing[tick.start()]
-        code.append(text[tick.end():closer.start()])
-        prose.append(text[pos:tick.start()])
+        code.append(text[tick.end() : closer.start()])
+        prose.append(text[pos : tick.start()])
         pos = closer.end()
     prose.append(text[pos:])
     return code, " ".join(prose)
@@ -86,9 +89,10 @@ def _links(text: str) -> tuple[list[str], str]:
             start, end = match.start() + 1, match.end() - 1
         elif match["bare"]:
             start = match.start()
-            end = start + len(match[0].rstrip(".,;:!?"))
-            while text[end - 1] == ")" and text[start:end].count(")") > text[start:end].count("("):
-                end -= 1
+            url = match[0].rstrip(".,;:!?")
+            excess = max(0, url.count(")") - url.count("("))
+            trailing = len(url) - len(url.rstrip(")"))
+            end = start + len(url) - min(excess, trailing)
         else:
             start = match.end()
             if text.startswith("<", start) and (end := text.find(">", start + 1)) != -1:
