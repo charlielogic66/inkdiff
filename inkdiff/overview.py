@@ -19,7 +19,7 @@ def render_git_text(review, *, color=False, width=90, summary_only=False):
     stats = review["summary"]
     lines = [
         f"Inkdiff  {review['before_commit'][:12]} → {review['after_commit'][:12]}",
-        f"{stats['files']} Markdown files  ·  {stats['editorial_files']} with editorial changes"
+        f"{counts(stats['files'], 'Markdown file')}  ·  {stats['editorial_files']} with editorial changes"
         f"  ·  {counts(stats['sections'], 'section')}  ·  {counts(stats['blocks'], 'block')}",
     ]
     for file in review["files"]:
@@ -58,7 +58,7 @@ padding:16px 0 12px;border-top:1px solid #d1d5c8}
 .tree .selection .status{font-size:12px;font-weight:600;color:var(--accent);border:1px solid currentColor;
 padding:3px 8px;border-radius:5px}
 .tree .hint{font-size:13px;margin-bottom:16px;color:var(--muted);overflow-wrap:anywhere}
-.tree .check{font-size:13px;gap:8px;align-items:center;cursor:pointer}
+.tree .check{display:flex;font-size:13px;gap:8px;align-items:center;cursor:pointer}
 .tree .check input{width:15px;height:15px;accent-color:var(--forest);flex:none}
 .tree .file{margin-bottom:34px}
 .tree article{margin-bottom:13px}
@@ -68,7 +68,7 @@ padding:3px 8px;border-radius:5px}
 .tree #none button{padding:5px 0;color:var(--forest);text-decoration:underline}
 @media(max-width:960px){.tree.layout{grid-template-columns:220px minmax(0,1fr);gap:20px}}
 @media(max-width:720px){
-  .tree nav a{min-width:170px;max-width:210px;padding:8px}
+  .tree nav a{min-width:190px;max-width:210px;padding:8px}
   .tree .sectionhead,.tree .block{padding:15px}
   .tree .selection strong{font-size:14px;flex-basis:150px}
   .tree .tools{margin-bottom:16px}
@@ -173,7 +173,7 @@ def _tree(reports, stats):
             f'<span class="status {status}">{status.title()}</span></div>'
         )
         detail = (
-            f'<span class="shown">{total} of {total}</span> sections · '
+            f'<span class="shown">{total} of {total}</span> section{"s" if total != 1 else ""} · '
             f'{counts(report["summary"]["blocks"], "block")} across the file'
             if total else "No editorial changes. The normalized sections and blocks match."
         )

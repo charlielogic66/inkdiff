@@ -6,6 +6,35 @@ from inkdiff.terminal import render_text
 
 
 class PolicyCues(TestCase):
+    def test_opposite_substitutions_are_bidirectional_and_contextual(self):
+        for left, right in [("before", "after"), ("enable", "disable"), ("public", "private")]:
+            for old, new in [(left, right), (right, left)]:
+                with self.subTest(old=old, new=new):
+                    draft = "Use the {} setting for every account."
+                    review = compare(draft.format(old.upper()), draft.format(new))
+                    signal = review["sections"][0]["blocks"][0]["signals"]["policy"]
+                    self.assertEqual(signal, {"removed": [old], "added": [new]})
+
+    def test_opposite_and_modal_cues_preserve_sentence_order(self):
+        report = compare(
+            "Before the build, you may now include images.",
+            "After the build, you must now exclude images.",
+        )
+        changes = report["sections"][0]["blocks"][0]["signals"]["policy"]
+        self.assertEqual(changes["removed"], ["before", "may", "include"])
+        self.assertEqual(changes["added"], ["after", "must", "exclude"])
+
+    def test_even_opposites_require_a_local_substitution(self):
+        for old, new in [
+            ("Enable logging for this group.", "Enable logging and disable alerts for this group."),
+            ("Update the setting before release.", "Update the setting after final approval."),
+            ("Keep this setting at the default.", "Keep this setting at the public default."),
+            ("Use the flag `enable`", "Use the flag `disable`"),
+            ("Read the [guide](/before).", "Read the [guide](/after)."),
+        ]:
+            with self.subTest(old=old):
+                self.assertNotIn("policy", compare(old, new)["summary"]["tags"])
+
     def test_changed_obligation_surfaces_in_all_views(self):
         review = compare("# Sending\nUsers MUST send receipts.", "# Sending\nUsers may send receipts.")
         section = review["sections"][0]

@@ -109,9 +109,14 @@ def main(argv=None):
         elif not sys.stdout.isatty() and hasattr(sys.stdout, "buffer"):
             # Redirected reports always use UTF-8, including on legacy locales.
             sys.stdout.buffer.write((output + "\n").encode("utf-8"))
+            sys.stdout.buffer.flush()
         else:
             print(output)
     except BrokenPipeError:
+        # A reader such as head may close the pipe during a large review.
+        # Suppress a second exception when the interpreter flushes at exit.
+        with open(os.devnull, "wb") as sink:
+            os.dup2(sink.fileno(), sys.stdout.fileno())
         return 0
     except (OSError, ValueError) as exc:
         parser.error(printable(str(exc)))

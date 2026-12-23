@@ -15,6 +15,24 @@ _POLICY = re.compile(
     r"allowed|prohibited|forbidden|not|no|never|without|only|except|unless)\b"
 )
 _MAY_DATE = re.compile(r"\b(?:may\s+\d{1,4}|\d{1,2}\s+may)\b")
+_WORD = re.compile(r"\w+(?:'\w+)?")
+# Unlike modal verbs, these words need a paired replacement in the same
+# context. Simply adding "before" or "enabled" is common in ordinary edits.
+_PAIRS = (
+    ("before", "after"), ("above", "below"), ("earlier", "later"),
+    ("higher", "lower"), ("more", "less"), ("minimum", "maximum"),
+    ("older", "newer"), ("first", "last"), ("inside", "outside"),
+    ("public", "private"), ("read", "write"), ("start", "stop"),
+    ("enable", "disable"), ("enabled", "disabled"), ("enables", "disables"),
+    ("enabling", "disabling"), ("include", "exclude"), ("includes", "excludes"),
+    ("including", "excluding"), ("included", "excluded"),
+    ("allow", "deny"), ("allows", "denies"), ("allowing", "denying"),
+    ("accept", "reject"), ("accepts", "rejects"), ("accepted", "rejected"),
+    ("increase", "decrease"), ("increases", "decreases"), ("increased", "decreased"),
+    ("add", "remove"), ("added", "removed"), ("install", "uninstall"),
+    ("installed", "uninstalled"), ("open", "close"), ("keep", "discard"),
+)
+_OPPOSITE = {a: b for pair in _PAIRS for a, b in (pair, pair[::-1])}
 _TICKS = re.compile(r"`+")
 _DESTINATION = re.compile(
     r"(?P<inline>\]\([ \t]*)|(?P<definition>^\[[^\]\n]+\]:[ \t]*)"
@@ -124,11 +142,29 @@ def _subtract(left: list[str], right: list[str]) -> list[str]:
     return result
 
 
-def _policy_words(prose: str) -> list[str]:
-    # Exclude common numeric dates. A cue merely invites a human to inspect
-    # the nearby clause, since the same literal can have several meanings.
-    words = prose.casefold().replace("’", "'")
-    return _POLICY.findall(_MAY_DATE.sub(" ", words))
+def _policy_terms(before: str, after: str) -> tuple[list[str], list[str]]:
+    def words(text):
+        folded = text.casefold().replace("’", "'")
+        return _WORD.findall(_MAY_DATE.sub(" ", folded))
+
+    left, right = words(before), words(after)
+    old = {i for i, term in enumerate(left) if _POLICY.fullmatch(term)}
+    new = {i for i, term in enumerate(right) if _POLICY.fullmatch(term)}
+    if set(right).intersection(_OPPOSITE[t] for t in left if t in _OPPOSITE):
+        matcher = SequenceMatcher(None, left, right, autojunk=max(len(left), len(right)) > 600)
+        for change, i, stop_i, j, stop_j in matcher.get_opcodes():
+            # Use single-word replacements beside an unchanged anchor. Don't
+            # connect unrelated terms across insertions and removed clauses.
+            if change != "replace" or stop_i != i + 1 or stop_j != j + 1:
+                continue
+            if _OPPOSITE.get(left[i]) != right[j]:
+                continue
+            prior = i and j and left[i-1] == right[j-1]
+            following = stop_i < len(left) and stop_j < len(right) and left[stop_i] == right[stop_j]
+            if prior or following:
+                old.add(i)
+                new.add(j)
+    return [left[i] for i in sorted(old)], [right[i] for i in sorted(new)]
 
 
 def signals(before: str, after: str, fenced: bool = False, *, policy: bool = False) -> dict:
@@ -147,7 +183,7 @@ def signals(before: str, after: str, fenced: bool = False, *, policy: bool = Fal
         ("numbers", _NUMBER.findall(old_words), _NUMBER.findall(new_words)),
     ]
     if policy and before and after:
-        checks.append(("policy", _policy_words(old_words), _policy_words(new_words)))
+        checks.append(("policy", *_policy_terms(old_words, new_words)))
     for key, left, right in checks:
         if left != right:
             result[key] = {"removed": _subtract(left, right), "added": _subtract(right, left)}
