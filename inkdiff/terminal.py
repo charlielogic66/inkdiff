@@ -53,7 +53,7 @@ def section_flags(entry):
 
 
 def review_values(signals):
-    for key in ("numbers", "links"):
+    for key in ("policy", "numbers", "links"):
         if key not in signals:
             continue
         data = signals[key]

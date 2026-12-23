@@ -55,7 +55,12 @@ def _block_change(old, new, source, target, moved):
         "before": before,
         "after": after,
         "changes": flags,
-        "signals": signals(left, right, kind == "code"),
+        "signals": signals(
+            left,
+            right,
+            kind == "code",
+            policy=kind in {"paragraph", "item", "quote", "table"},
+        ),
         "edits": edits(left, right),
     }
 
@@ -140,6 +145,8 @@ def compare(
             for tag in ("structure", "numbers", "links", "code")
         },
     }
+    if policy_count := sum("policy" in entry["tags"] for entry in entries):
+        summary["tags"]["policy"] = policy_count
     title = next((s.title for s in new if s.level == 1), "")
     return {
         "schema_version": 1,

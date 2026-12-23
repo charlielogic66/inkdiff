@@ -9,6 +9,12 @@ from difflib import SequenceMatcher
 _VALUE = r"(?:\d+(?:[.,:]\d+)*|\.\d+)(?:[eE][+-]?\d+)?%?"
 _TOKEN = re.compile(_VALUE + r"|[^\W\d_]+(?:['’][^\W\d_]+)*|[ \t]+|.", re.S)
 _NUMBER = re.compile(r"(?<![\w.])[-+−]?" + _VALUE)
+_POLICY = re.compile(
+    r"\b(?:(?:must|should|ca|could|wo|would|do|does|did|is|are|was|were|has|have|had)n't|"
+    r"must|shall|should|may|can|cannot|required|mandatory|optional|recommended|"
+    r"allowed|prohibited|forbidden|not|no|never|without|only|except|unless)\b"
+)
+_MAY_DATE = re.compile(r"\b(?:may\s+\d{1,4}|\d{1,2}\s+may)\b")
 _TICKS = re.compile(r"`+")
 _DESTINATION = re.compile(
     r"(?P<inline>\]\([ \t]*)|(?P<definition>^\[[^\]\n]+\]:[ \t]*)"
@@ -118,7 +124,14 @@ def _subtract(left: list[str], right: list[str]) -> list[str]:
     return result
 
 
-def signals(before: str, after: str, fenced: bool = False) -> dict:
+def _policy_words(prose: str) -> list[str]:
+    # Exclude common numeric dates. A cue merely invites a human to inspect
+    # the nearby clause, since the same literal can have several meanings.
+    words = prose.casefold().replace("’", "'")
+    return _POLICY.findall(_MAY_DATE.sub(" ", words))
+
+
+def signals(before: str, after: str, fenced: bool = False, *, policy: bool = False) -> dict:
     """Show the values gained and lost in this block, preserving multiplicity."""
     if before == after:
         return {}
@@ -129,10 +142,13 @@ def signals(before: str, after: str, fenced: bool = False) -> dict:
     old_links, old_words = _links(old_prose)
     new_links, new_words = _links(new_prose)
     result = {}
-    for key, left, right in (
+    checks = [
         ("links", old_links, new_links),
         ("numbers", _NUMBER.findall(old_words), _NUMBER.findall(new_words)),
-    ):
+    ]
+    if policy and before and after:
+        checks.append(("policy", _policy_words(old_words), _policy_words(new_words)))
+    for key, left, right in checks:
         if left != right:
             result[key] = {"removed": _subtract(left, right), "added": _subtract(right, left)}
             if Counter(left) == Counter(right):

@@ -148,23 +148,7 @@ def render_html(report: dict) -> str:
             '<main class="empty"><h2>No editorial changes</h2>'
             "<p>The section structure and normalized blocks match.</p></main>"
         )
-    return f"""<!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'sha256-{_digest(CSS)}'; script-src 'sha256-{_digest(JS)}'">
-<title>{heading} · Inkdiff</title>
-<style>{CSS}</style>
-</head><body>
-<header><div class="wrap bar">
-  <div class="brand">
-    <svg viewBox="0 0 32 34" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 29 17 15M6 26 8 12 23 5 27 9 20 24Z"/><path d="M21 6 25 2 30 7 26 11M2 32H24"/><circle cx="16" cy="16" r="2.3" fill="currentColor"/></svg>Inkdiff
-  </div>
-  <div class="actions js-only"><span>J / K &nbsp; Navigate &nbsp; · &nbsp; / &nbsp; Search</span>
-    <button id="print">Print report</button></div>
-</div></header>
-<div class="wrap">
-  <div class="hero">
+    content = f"""  <div class="hero">
     <div><div class="eyebrow">Revision review &nbsp; / &nbsp; {counts(stats['sections'], 'section')} &nbsp; · &nbsp; {counts(stats['blocks'], 'block')}</div>
       <h1>{heading}</h1>
       <div class="files">{labels[0]}<span>→</span>{labels[1]}</div>
@@ -172,7 +156,29 @@ def render_html(report: dict) -> str:
     <div class="metrics" aria-label="Block changes">{metrics}</div>
   </div>
   <div class="{'layout' if entries else 'unchanged'}">{body}</div>
+"""
+    return _page(heading, content, CSS, JS, "Navigate")
+
+
+def _page(heading, content, css, js, navigation):
+    return f"""<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'sha256-{_digest(css)}'; script-src 'sha256-{_digest(js)}'">
+<title>{heading} · Inkdiff</title>
+<style>{css}</style>
+</head><body>
+<header><div class="wrap bar">
+  <div class="brand">
+    <svg viewBox="0 0 32 34" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 29 17 15M6 26 8 12 23 5 27 9 20 24Z"/><path d="M21 6 25 2 30 7 26 11M2 32H24"/><circle cx="16" cy="16" r="2.3" fill="currentColor"/></svg>Inkdiff
+  </div>
+  <div class="actions js-only"><span>J / K &nbsp; {navigation} &nbsp; · &nbsp; / &nbsp; Search</span>
+    <button id="print">Print report</button></div>
+</div></header>
+<div class="wrap">
+{content}
   <footer>Inkdiff &nbsp; · &nbsp; Soft line wraps are ignored. A moved block can also be edited.</footer>
 </div>
-<script>{JS}</script>
+<script>{js}</script>
 </body></html>"""
