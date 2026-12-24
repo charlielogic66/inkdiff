@@ -12,6 +12,17 @@ from tests.test_git import GitFixture
 
 
 class Markdown(TestCase):
+    def test_split_after_opening_parenthesis_preserves_source_lines(self):
+        doc = read_document(
+            '[name]( \n  guide.md#setup "see [example](ignore)") [next](two.md)\n'
+            '![picture](\n<image 1.png>) [more](\n three.md)\n'
+            '[unfinished](\n\nignored.md)'
+        )
+        self.assertEqual(doc.links, [
+            (1, "link", "guide.md#setup"), (2, "link", "two.md"),
+            (3, "image", "image 1.png"), (4, "link", "three.md"),
+        ])
+
     def test_html_attributes_and_markdown_do_not_double_count(self):
         doc = read_document(
             """<A title=" href='other' > [x](no)" HREF = "page&amp;1.md" href="dup" name="top">
@@ -98,6 +109,45 @@ class Markdown(TestCase):
 class LinkReview(GitFixture):
     mode = "--links"
 
+    def test_exclude_only_sources_preserving_anchor_checks_in_both_trees(self):
+        self.write("tests/fixture.md", "# Known\n[ignored](no)")
+        self.write("home.md", "[anchor](tests/fixture.md#known)\n[page](tests/fixture.md)")
+        self.write("skip.md", "[other](missing)")
+        self.commit()
+        self.write("tests/fixture.md", "# Updated\n[ignored](missing)")
+        self.write("tests/sub/demo.md", "[ignored](missing)")
+        self.write("tests-extra/note.md", "[included](missing)")
+        self.commit()
+        report = compare_links(self.repo, "HEAD^", "HEAD",
+                               exclude_sources=["./tests/", "skip.md", "tests"])
+        self.assertEqual(report["exclude_sources"], ["tests", "skip.md"])
+        self.assertEqual(report["summary"], dict(before_files=1, after_files=2,
+                         before_excluded=2, after_excluded=3, before_links=2, after_links=3,
+                         new=2, existing=0, fixed=0))
+        self.assertEqual([i["source"] for i in report["new"]], ["home.md", "tests-extra/note.md"])
+        self.assertEqual(report["new"][0]["reason"], "missing-anchor")
+        args = ("--exclude-source", "tests", "--exclude-source", "skip.md")
+        self.assertEqual(json.loads(self.cli(*args, "-f", "json").stdout), report)
+        self.assertIn("Excluded sources  2 → 3  ·  tests, skip.md", self.cli(*args, "--summary").stdout)
+        self.cli(*args, "--check", status=1)
+        self.cli(*args, "--exclude-source", "home.md", "--exclude-source", "tests-extra", "--check")
+
+    def test_reject_ambiguous_exclusions(self):
+        for path in ("", ".", "/", "../a", "sub/../a", "/tests", "C:\\test", "https://host"):
+            with self.subTest(path=path), self.assertRaisesRegex(ValueError, "repository-relative"):
+                compare_links(self.repo, "HEAD", "HEAD", exclude_sources=[path])
+        self.cli("--exclude-source", "../tests", status=2)
+        self.mode = "--git"
+        self.cli("--exclude-source", "tests", status=2)
+
+    def test_parentheses_inside_angle_destination_are_literal(self):
+        self.commit()
+        self.write("index.md", "[ok](<https://example.invalid>) [typo](<(https://example.invalid)>)")
+        self.commit()
+        report = compare_links(self.repo, "HEAD^", "HEAD")
+        self.assertEqual(report["summary"]["after_links"], 1)
+        self.assertEqual(report["new"][0]["destination"], "(https://example.invalid)")
+
     def test_html_and_markdown_uses_share_the_same_graph(self):
         self.write("index.md", "[old](page.md#old) [ok](page.md#kept)")
         self.write("page.md", "# Name {#kept}")
@@ -132,6 +182,7 @@ class LinkReview(GitFixture):
         self.assertEqual(report["schema_version"], 1)
         self.assertTrue(report["changed"])
         self.assertEqual(report["summary"], dict(before_files=2, after_files=2,
+                         before_excluded=0, after_excluded=0,
                          before_links=2, after_links=2, new=2, existing=0, fixed=0))
         self.assertEqual(report["new"], [
             dict(source="guide/start.MDX", line=1, kind="link", destination="../api.md#setup",

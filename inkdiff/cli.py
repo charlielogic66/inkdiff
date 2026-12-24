@@ -54,6 +54,8 @@ def main(argv=None):
     mode.add_argument("--links", action="store_true",
                       help="check local links in all Markdown files in two commits")
     parser.add_argument("--repo", type=Path, help="repository for --git or --links (default: current directory)")
+    parser.add_argument("--exclude-source", action="append", metavar="PATH", default=[],
+                        help="skip links from a repository-relative file or subtree (repeatable, --links only)")
     parser.add_argument(
         "-f",
         "--format",
@@ -79,6 +81,8 @@ def main(argv=None):
         parser.error("--summary requires --format text")
     if args.repo is not None and not (args.git or args.links):
         parser.error("--repo requires --git or --links")
+    if args.exclude_source and not args.links:
+        parser.error("--exclude-source requires --links")
     cues = set(args.fail_on or ())
     if args.links and cues - {"broken-links"}:
         parser.error("--links only accepts --fail-on broken-links")
@@ -87,9 +91,11 @@ def main(argv=None):
     if not args.git and "paths" in cues:
         parser.error("--fail-on paths requires --git")
     try:
-        if args.git or args.links:
-            review = compare_links if args.links else compare_git
-            report = review(args.repo or Path.cwd(), args.before, args.after)
+        if args.links:
+            report = compare_links(args.repo or Path.cwd(), args.before, args.after,
+                                   exclude_sources=args.exclude_source)
+        elif args.git:
+            report = compare_git(args.repo or Path.cwd(), args.before, args.after)
         else:
             before, after = Path(args.before), Path(args.after)
             report = compare(

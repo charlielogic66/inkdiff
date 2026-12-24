@@ -147,7 +147,7 @@ def _attributes(text):
     return attrs if text[pos:].strip() in ("", "/") else {}
 
 
-def _links(line, definitions, anchors=None):
+def _links(line, definitions, anchors=None, following=""):
     # A stack keeps the image in [![alt](picture)](page) separate from its
     # enclosing link. Consume each matched destination and optional title once.
     stack = []
@@ -177,7 +177,12 @@ def _links(line, definitions, anchors=None):
             stack.append((pos, "image" if image else "link"))
         elif char == "]" and stack:
             start, kind = stack.pop()
-            if dest := _suffix(line, start, pos, definitions):
+            # A single newline and indentation may follow the opening '('.
+            # Offsets beyond this line count characters used on the next one.
+            text = line
+            if following and line.startswith("(", pos+1) and _SPACE.match(line, pos+2).end() == len(line):
+                text += following
+            if dest := _suffix(text, start, pos, definitions):
                 yield pos + 1, dest[1], kind, dest[0]
                 pos = dest[1]
                 continue
@@ -212,8 +217,11 @@ def read_document(markdown: str) -> Document:
     anchors, links = set(), []
     for number, line in enumerate(masked, 1):
         if "[" in line or "<" in line:
-            for _, _, kind, destination in _links(line, definitions, anchors):
+            following = masked[number] if number < len(masked) else ""
+            for _, end, kind, destination in _links(line, definitions, anchors, following):
                 links.append((number, kind, destination))
+                if end > len(line):
+                    masked[number] = following[end - len(line):]
 
     # Reserve generated anchor IDs independently of explicit custom anchors.
     taken = {}

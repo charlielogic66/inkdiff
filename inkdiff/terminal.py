@@ -41,6 +41,9 @@ def render_links_text(report: dict, *, color=False, width=90, summary_only=False
         f"Links checked  {totals['before_links']} → {totals['after_links']}",
         f"Broken links  {totals['new']} new  ·  {totals['existing']} existing  ·  {totals['fixed']} fixed",
     ]
+    if report["exclude_sources"]:
+        paths = ", ".join(literal(path) for path in report["exclude_sources"])
+        lines.append(f"Excluded sources  {totals['before_excluded']} → {totals['after_excluded']}  ·  {paths}")
     if not summary_only:
         for group, label, style in (("new", "New", 31), ("existing", "Existing", 33),
                                     ("fixed", "Fixed or removed · base revision", 32)):

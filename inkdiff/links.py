@@ -58,10 +58,27 @@ def _resolve_link(source, destination):
     return target, unquote(fragment), path.endswith("/")
 
 
-def _scan(tree, documents):
+def _prefixes(paths):
+    if isinstance(paths, str):
+        paths = [paths]
+    result = []
+    for path in paths:
+        if (not isinstance(path, str) or not path or path.startswith("/") or ".." in path.split("/")
+                or "\\" in path or "\0" in path or posixpath.normpath(path) == "." or _EXTERNAL.match(path)):
+            raise ValueError(f"Expected a repository-relative file or directory for --exclude-source: {path!r}")
+        normalized = posixpath.normpath(path)
+        if normalized not in result:
+            result.append(normalized)
+    return result
+
+
+def _scan(tree, documents, exclusions):
     broken = []
-    count = 0
+    count = skipped = 0
     for source, oid in sorted(tree.documents.items()):
+        if any(source == path or source.startswith(path + "/") for path in exclusions):
+            skipped += 1
+            continue
         for line, kind, destination in documents[oid].links:
             local = _resolve_link(source, destination)
             if local is None:
@@ -82,7 +99,7 @@ def _scan(tree, documents):
                 continue
             broken.append(dict(source=source, line=line, kind=kind, destination=destination,
                                target=target, fragment=fragment, reason=reason))
-    return count, broken
+    return count, skipped, broken
 
 
 def _classify(before, after, renames):
@@ -112,15 +129,16 @@ def _classify(before, after, renames):
     return dict(new=new, existing=existing, fixed=fixed)
 
 
-def compare_links(repo: str | Path, base: str, head: str) -> dict:
+def compare_links(repo: str | Path, base: str, head: str, *, exclude_sources=()) -> dict:
     """Audit both complete commits and separate newly broken links from old ones."""
+    exclusions = _prefixes(exclude_sources)
     before, after = _resolve(repo, base), _resolve(repo, head)
     left = _tree(repo, before)
     right = left if before == after else _tree(repo, after)
     names = {oid: path for tree in (left, right) for path, oid in tree.documents.items()}
     documents = {oid: read_document(text) for oid, text in _blobs(repo, names).items()}
-    old_count, old = _scan(left, documents)
-    new_count, current = _scan(right, documents)
+    old_count, old_skipped, old = _scan(left, documents, exclusions)
+    new_count, new_skipped, current = _scan(right, documents, exclusions)
     renames = {}
     if old and current and left.documents.keys() - right.documents.keys():
         renames = {a: b for status, a, b, _, _ in _diff(repo, before, after) if status == "renamed"}
@@ -130,9 +148,12 @@ def compare_links(repo: str | Path, base: str, head: str) -> dict:
         "schema_version": 1,
         "before_commit": before,
         "after_commit": after,
+        "exclude_sources": exclusions,
         "changed": bool(groups["new"]),
         "summary": {
-            "before_files": len(left.documents), "after_files": len(right.documents),
+            "before_files": len(left.documents) - old_skipped,
+            "after_files": len(right.documents) - new_skipped,
+            "before_excluded": old_skipped, "after_excluded": new_skipped,
             "before_links": old_count, "after_links": new_count,
             **{key: len(rows) for key, rows in groups.items()},
         },
