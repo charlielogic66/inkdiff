@@ -1,16 +1,44 @@
 # Inkdiff
 
-Review Markdown changes across a Git branch or between two drafts. Find the sentence where *may* became *must not*, trace a moved paragraph, and see when a link changed behind an unchanged label.
+Find broken links in Markdown files nobody edited. Compare two Git commits or two drafts to see where *may* became *must not*, trace a moved paragraph or spot a changed URL behind an unchanged label.
 
-[Download the Git review](https://github.com/charlielogic66/inkdiff/releases/latest/download/git-review.html) · [Single-document review](https://github.com/charlielogic66/inkdiff/releases/latest/download/inkdiff.html) · [Python wheel](https://github.com/charlielogic66/inkdiff/releases/latest)
+**[v0.3.0](https://github.com/charlielogic66/inkdiff/releases/tag/v0.3.0)** · [Link review](https://github.com/charlielogic66/inkdiff/releases/download/v0.3.0/links.html) · [Git review](https://github.com/charlielogic66/inkdiff/releases/download/v0.3.0/git-review.html) · [Single-document review](https://github.com/charlielogic66/inkdiff/releases/download/v0.3.0/inkdiff.html) · [Python wheel](https://github.com/charlielogic66/inkdiff/releases/download/v0.3.0/inkdiff-0.3.0-py3-none-any.whl)
 
-![Reviewing six changed files and an edited obligation in the Git viewer](docs/preview.png)
+Download any of the three HTML reports and open it offline. In the link review, a field station renamed **Camera loans** to **Camera reservations**. Select `README.md:7`, then **Find this target** to see both pages that still point to the old heading. The [walkthrough](docs/link-review.md) shows how to trace all six new failures.
+
+![The offline link review shows the missing camera-loans heading and the source line that still links to it](docs/links.png)
 
 Python 3.10+ · Standard library at runtime · Git required only for repository comparisons
 
+## Check the links a branch broke
+
+With the [command installed](#install-the-command), run these commands in a local Git checkout. Inkdiff checks both complete commits for missing files, missing Markdown anchors and paths that climb above the repository root. It never fetches URLs.
+
+```sh
+inkdiff --links HEAD^ HEAD --summary
+inkdiff --links HEAD^ HEAD -f html -o links.html
+```
+
+**New** shows failures introduced since the base commit. **Pre-existing** keeps older failures visible even if line numbers changed. **Fixed** shows where failures disappeared, including links removed from the text.
+
+To fail CI only for newly broken links, compare the branch with its merge base and save the report to a fresh path.
+
+```sh
+base=$(git merge-base main HEAD) && \
+  inkdiff --links "$base" HEAD --check -f json -o branch-links.json
+```
+
+`--check` and `--fail-on broken-links` are equivalent in this mode. Use `--exclude-source tests` if test fixtures contain deliberately broken links. Inkdiff still checks links **to** those files. See the [link matching rules and JSON format](docs/links.md) for supported syntax, source filters and exit codes.
+
+### Which warnings need a fix?
+
+Across six release comparisons of MkDocs, uv and mdBook, Inkdiff reported **33 new warnings**. Of these, 21 came from test fixtures and seven involved pages assembled during a documentation build. Inspect the built site before editing links to generated sections.
+
+All 33 warnings came from edited files. To test unchanged pages separately, we left the referring pages alone and deliberately broke their targets. Inkdiff caught all 240 sampled links to deleted files and all 72 links to renamed headings. The [study and reproduction steps](experiments/links/README.md) explain the narrow sample and why these counts cannot predict accuracy on a published site.
+
 ## Review a branch
 
-Inside a local checkout with the [command installed](#install-the-command), compare the latest commit with its parent. This reads committed blobs directly. The index and working files can contain unrelated edits.
+Use `--git` to review wording, structure and destination edits in changed Markdown files. Both repository modes read committed files directly. The index and working files can contain unrelated edits.
 
 ```sh
 inkdiff --git HEAD^ HEAD --summary
@@ -19,7 +47,9 @@ inkdiff --git HEAD^ HEAD -f html -o changes.html
 
 Open the HTML file locally. Select **Policy** to review changed obligations, exceptions and selected reversals such as *enable* → *disable*. Select **Numbers** to check quantities and deadlines, or search for the original wording across files. The filter counts describe changed sections. The four totals at the top count file statuses.
 
-To review a topic branch from its common ancestor with `main`, use a merge base. This example exits with status 1 only for detected policy or link changes and writes every finding to JSON.
+![Reviewing six changed files and an edited obligation in the Git viewer](docs/preview.png)
+
+To review a topic branch from its common ancestor with `main`, use a merge base. This example exits with status 1 for detected policy or destination edits and writes every finding to JSON. Here `--fail-on links` can flag a URL change even if both destinations work.
 
 ```sh
 base=$(git merge-base main HEAD) && \
@@ -68,10 +98,15 @@ python -m pip install .
 inkdiff --help
 ```
 
+If you downloaded the v0.3.0 wheel, use `python -m pip install ./inkdiff-0.3.0-py3-none-any.whl` in the virtual environment from the directory containing the file.
+
 ## Use it in a review
 
 | Task | Command |
 | --- | --- |
+| Check newly broken local links | `inkdiff --links HEAD^ HEAD --check` |
+| Inventory current local link failures | `inkdiff --links HEAD HEAD` |
+| Summarize Markdown changes in a commit | `inkdiff --git HEAD^ HEAD --summary` |
 | Scan the affected sections | `inkdiff old.md new.md --summary` |
 | Read the full changes | `inkdiff old.md new.md` |
 | Save a browser review | `inkdiff old.md new.md -f html -o review.html` |
@@ -97,6 +132,16 @@ The default format is `text`. Use `-f` or `--format` to choose `text`, `json`, o
 ## In Python
 
 ```python
+from inkdiff import compare_links
+
+audit = compare_links(".", "HEAD^", "HEAD", exclude_sources=["tests"])
+for row in audit["new"]:
+    print(row["source"], row["line"], row["reason"], row["destination"])
+```
+
+For an editorial comparison, pass both drafts as strings.
+
+```python
 from inkdiff import compare
 
 report = compare("# Queue\nWait 12 minutes.", "# Queue\nWait 8 minutes.")
@@ -111,6 +156,9 @@ for section in report["sections"]:
 
 Inkdiff compares normalized Markdown source. The reader recognizes conventional headings, paragraphs, simple line-based blocks and fenced code. Matching is heuristic. A large rewrite can appear as a deletion and an addition, and repeated wording can make the original location ambiguous. Reports contain text from both drafts, including deleted material. Share them with the same care as the originals.
 
+The link check covers inline and reference-style Markdown links and images, plus simple single-line HTML links and images. It approximates GitHub heading anchors. Custom slug rules, includes, generated routes and complex markup can cause missed links or false alarms. A working link can still lead to the wrong content.
+
+- [Local link guide](docs/links.md) describes repository scope, anchor rules and the CI gate.
 - [Review guide](docs/guide.md) walks through actual findings and the browser controls.
 - [Comparison method](docs/method.md) explains matching decisions, supported syntax and known limitations.
 - [JSON and Python contract](docs/output.md) defines the versioned result.
@@ -121,4 +169,4 @@ Inkdiff compares normalized Markdown source. The reader recognizes conventional 
 python3 -m unittest discover -v
 ```
 
-The suite exercises the parser, matching, value extraction, HTML escaping and content policy, terminal rendering, and the command as a subprocess. Git integration tests create isolated temporary repositories and are skipped when Git is unavailable.
+The suite exercises the parser, matching, value extraction, HTML escaping and content policy, terminal rendering, and the command as a subprocess. Git integration tests cover unchanged sources, heading renames, deleted images, repeated failures and source exclusions. They create isolated temporary repositories and are skipped when Git is unavailable.
