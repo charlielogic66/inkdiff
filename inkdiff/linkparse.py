@@ -18,7 +18,10 @@ class Document:
 
 
 _QUOTE = re.compile(r"^(?: {0,3}>[ \t]?)+")
-_COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.S)
+_LITERAL = re.compile(
+    r"<!--.*?(?:-->|\Z)|<(pre|code|script|style)\b[^<>]*>.*?(?:</\1\s*>|\Z)",
+    re.I | re.S,
+)
 _LABEL = r"\[((?:\\.|[^\[\]\\]){0,999})\]"
 _DEFINITION = re.compile(r"^ {0,3}" + _LABEL + r":[ \t]*")
 _REFERENCE = re.compile(_LABEL)
@@ -26,8 +29,11 @@ _ANGLE = re.compile(r"<((?:\\.|[^<>\\])*)>")
 _SPACE = re.compile(r"[ \t]*")
 _TITLE = re.compile(r'''(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\))[ \t]*''')
 _ESCAPE = re.compile(r"\\([!-/:-@\[-`{-~])|&(?:#\d{1,7}|#[xX][a-fA-F0-9]{1,6}|[a-zA-Z]\w{1,31});")
-_TAG = re.compile(r"</?[a-zA-Z][\w:-]*(?:\s[^<>]*)?/?>")
-_ANCHOR = re.compile(r'''\s(?:id|name)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))''', re.I)
+_TAG = re.compile(r'''<(/?[a-zA-Z][\w:-]*)(?=[\s/>])((?:[^"'<>]|"[^"]*"|'[^']*')*)>''')
+_ATTR = re.compile(
+    r'''\s+([a-zA-Z_:][\w:.-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?'''
+)
+_HEADING_ID = re.compile(r"(?:^|\s)\{:?\s*#([^\s{}]+)\s*\}$")
 _EMPHASIS = re.compile(r"(?<!\w)_{1,3}(?=\S)|(?<=\S)_{1,3}(?!\w)")
 
 
@@ -55,8 +61,7 @@ def _prose(markdown):
             lines[i] = ""
         else:
             lines[i] = line
-    text = _COMMENT.sub(lambda m: "\n" * m[0].count("\n"), "\n".join(lines))
-    return text.split("\n")
+    return "\n".join(lines)
 
 
 def _mask_code(text):
@@ -130,7 +135,19 @@ def _suffix(line, start, close, definitions):
     return None
 
 
-def _links(line, definitions):
+def _attributes(text):
+    # Parse left-to-right so href inside a quoted title, data-href or a
+    # duplicate attribute cannot accidentally supply another destination.
+    attrs = {}
+    pos = 0
+    while attr := _ATTR.match(text, pos):
+        value = next((s for s in attr.groups()[1:] if s is not None), "")
+        attrs.setdefault(attr[1].lower(), unescape(value))
+        pos = attr.end()
+    return attrs if text[pos:].strip() in ("", "/") else {}
+
+
+def _links(line, definitions, anchors=None):
     # A stack keeps the image in [![alt](picture)](page) separate from its
     # enclosing link. Consume each matched destination and optional title once.
     stack = []
@@ -141,6 +158,17 @@ def _links(line, definitions):
             pos += 2
             continue
         if char == "<" and (tag := _TAG.match(line, pos)):
+            name = tag[1].lower()
+            attrs = _attributes(tag[2])
+            if anchors is not None and not name.startswith("/"):
+                if attrs.get("id"):
+                    anchors.add(attrs["id"])
+                if name == "a" and attrs.get("name"):
+                    anchors.add(attrs["name"])
+            if name == "a" and attrs.get("href"):
+                yield pos, tag.end(), "link", attrs["href"].strip()
+            elif name == "img" and attrs.get("src"):
+                yield pos, tag.end(), "image", attrs["src"].strip()
             pos = tag.end()
             continue
         if char == "[" or line.startswith("![", pos):
@@ -168,24 +196,31 @@ def _slug(title, definitions):
 
 
 def read_document(markdown: str) -> Document:
-    lines = _prose(markdown)
+    text = _prose(markdown)
     # Restrict matching backticks to their paragraph. Preserve the original
     # headings separately so code such as `--help` contributes to the slug.
-    masked = "\n\n".join(_mask_code(p) for p in "\n".join(lines).split("\n\n")).split("\n")
+    masked = "\n\n".join(_mask_code(p) for p in text.split("\n\n"))
+    # Find comments and literal HTML regions after hiding inline examples.
+    # Also remove those regions from the text passed to the heading reader.
+    parts, start = [], 0
+    for match in _LITERAL.finditer(masked):
+        parts.extend((text[start:match.start()], "\n" * match[0].count("\n")))
+        start = match.end()
+    headings = "".join(parts) + text[start:]
+    masked = _LITERAL.sub(lambda m: "\n" * m[0].count("\n"), masked).split("\n")
     definitions = _definitions(masked)
     anchors, links = set(), []
     for number, line in enumerate(masked, 1):
-        if "<" in line:
-            for tag in _TAG.finditer(line):
-                for attr in _ANCHOR.finditer(tag[0]):
-                    anchors.add(unescape(next(s for s in attr.groups() if s is not None)))
-        if "[" in line:
-            for _, _, kind, destination in _links(line, definitions):
+        if "[" in line or "<" in line:
+            for _, _, kind, destination in _links(line, definitions, anchors):
                 links.append((number, kind, destination))
 
     # Reserve generated anchor IDs independently of explicit custom anchors.
     taken = {}
-    for heading in parse("\n".join(lines))[1:]:
+    for heading in parse(headings)[1:]:
+        if explicit := _HEADING_ID.search(heading.title):
+            anchors.add(explicit[1])
+            continue
         slug = base = _slug(heading.title, definitions)
         while slug in taken:
             taken[base] += 1

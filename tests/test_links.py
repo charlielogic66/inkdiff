@@ -12,6 +12,42 @@ from tests.test_git import GitFixture
 
 
 class Markdown(TestCase):
+    def test_html_attributes_and_markdown_do_not_double_count(self):
+        doc = read_document(
+            """<A title=" href='other' > [x](no)" HREF = "page&amp;1.md" href="dup" name="top">
+<img data-src="ignored" alt=" [y](none)" src='pic 1.png' /> </a>
+<a href=next.md>next</a> <img SRC=logo.svg> <i href=none name=other></i>
+<a data-href="miss" title=" href='nested'"></a> <img srcset="miss">
+\\<a href="literal"> [doc](ok.md "<img src='title.png'>") <a href="unterminated>
+<a href="malformed" +> <a
+ href="multiline">
+"""
+        )
+        self.assertEqual(doc.links, [
+            (1, "link", "page&1.md"), (2, "image", "pic 1.png"),
+            (3, "link", "next.md"), (3, "image", "logo.svg"), (5, "link", "ok.md"),
+        ])
+        self.assertEqual(doc.anchors, {"top"})
+
+    def test_html_in_literal_regions(self):
+        doc = read_document(
+            "`<a href='ignored'>`\n\n```html\n<img src=ignored>\n```\n"
+            "<!-- <img src=ignored> -->\n<pre>\n<a href='ignored'>\n</pre>\n"
+            "<script>let x = '<a href=ignored>'</script>\n<code>[x](ignored)</code>\n"
+            "<a id='section' href='#other'>more</a>"
+        )
+        self.assertEqual(doc.links, [(12, "link", "#other")])
+        self.assertEqual(doc.anchors, {"section"})
+
+    def test_explicit_heading_ids_override_automatic_slugs(self):
+        doc = read_document(
+            "### [`read`](#module_read) {: #module_read }\n\n"
+            "Other name {#Other}\n=====\n\n"
+            "## Name ### { #one-two }\n\nNot a heading {#ignored}"
+        )
+        self.assertEqual(doc.anchors, {"module_read", "Other", "one-two"})
+        self.assertEqual(doc.links, [(1, "link", "#module_read")])
+
     def test_inline_syntax_and_escaped_brackets(self):
         doc = read_document(
             r'\[escaped](no) [a [label]](a(b(c)).md "see [example](ignore)") '
@@ -61,6 +97,19 @@ class Markdown(TestCase):
 
 class LinkReview(GitFixture):
     mode = "--links"
+
+    def test_html_and_markdown_uses_share_the_same_graph(self):
+        self.write("index.md", "[old](page.md#old) [ok](page.md#kept)")
+        self.write("page.md", "# Name {#kept}")
+        self.commit()
+        self.write("index.md", "<a href='page.md#old'>old</a> <a href='page.md#kept'>ok</a> "
+                   "<img src='badge.png'> <a href='https://example.invalid'>web</a>")
+        self.write("page.md", "# Name {#next}")
+        self.commit()
+        report = compare_links(self.repo, "HEAD^", "HEAD")
+        self.assertEqual(report["summary"]["after_links"], 3)
+        self.assertEqual([r["fragment"] for r in report["existing"]], ["old"])
+        self.assertEqual([r["reason"] for r in report["new"]], ["missing-anchor", "missing-file"])
 
     def test_unchanged_sources_across_complete_trees(self):
         source = self.write("guide/start.MDX",
