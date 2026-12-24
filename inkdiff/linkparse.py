@@ -1,0 +1,194 @@
+"""Read Markdown destinations and GitHub-style anchors without rendering source."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from html import unescape
+import re
+from unicodedata import category
+
+from .markdown import _FENCE, _ITEM, parse
+from .text import _code_spans, _destination_end
+
+
+@dataclass
+class Document:
+    anchors: set[str]
+    links: list[tuple[int, str, str]]
+
+
+_QUOTE = re.compile(r"^(?: {0,3}>[ \t]?)+")
+_COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.S)
+_LABEL = r"\[((?:\\.|[^\[\]\\]){0,999})\]"
+_DEFINITION = re.compile(r"^ {0,3}" + _LABEL + r":[ \t]*")
+_REFERENCE = re.compile(_LABEL)
+_ANGLE = re.compile(r"<((?:\\.|[^<>\\])*)>")
+_SPACE = re.compile(r"[ \t]*")
+_TITLE = re.compile(r'''(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\))[ \t]*''')
+_ESCAPE = re.compile(r"\\([!-/:-@\[-`{-~])|&(?:#\d{1,7}|#[xX][a-fA-F0-9]{1,6}|[a-zA-Z]\w{1,31});")
+_TAG = re.compile(r"</?[a-zA-Z][\w:-]*(?:\s[^<>]*)?/?>")
+_ANCHOR = re.compile(r'''\s(?:id|name)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))''', re.I)
+_EMPHASIS = re.compile(r"(?<!\w)_{1,3}(?=\S)|(?<=\S)_{1,3}(?!\w)")
+
+
+def _expand(value):
+    return _ESCAPE.sub(lambda m: m[1] or unescape(m[0]), value)
+
+
+def _prose(markdown):
+    """Keep original line coordinates, including through unclosed fences."""
+    lines = markdown.removeprefix("\ufeff").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    closer = None
+    for i, line in enumerate(lines):
+        line = _QUOTE.sub("", line)
+        if closer:
+            if closer.fullmatch(line):
+                closer = None
+            lines[i] = ""
+            continue
+        if line.startswith(("    ", "\t")):
+            lines[i] = ""
+            continue
+        fence = _FENCE.match(_ITEM.sub("", line))
+        if fence and not (fence[1][0] == "`" and "`" in fence[2]):
+            closer = re.compile(r"^ {0,3}" + fence[1][0] + "{" + str(len(fence[1])) + r",}[ \t]*$")
+            lines[i] = ""
+        else:
+            lines[i] = line
+    text = _COMMENT.sub(lambda m: "\n" * m[0].count("\n"), "\n".join(lines))
+    return text.split("\n")
+
+
+def _mask_code(text):
+    """Hide inline code without changing character offsets or line numbers."""
+    parts = []
+    start = 0
+    for left, right in _code_spans(text):
+        parts.append(text[start:left.start()])
+        parts.append(re.sub(r"[^\n]", " ", text[left.start():right.end()]))
+        start = right.end()
+    return "".join(parts) + text[start:]
+
+
+def _destination(line, pos, *, inline):
+    start = _SPACE.match(line, pos).end()
+    angle = _ANGLE.match(line, start)
+    if angle:
+        value, end = angle[1], angle.end()
+    else:
+        end = _destination_end(line, start)
+        value = line[start:end]
+        if not value or value.startswith("<"):
+            return None
+    next_pos = _SPACE.match(line, end).end()
+    if next_pos > end and (title := _TITLE.match(line, next_pos)):
+        next_pos = title.end()
+    if inline:
+        if not line.startswith(")", next_pos):
+            return None
+        next_pos += 1
+    elif next_pos != len(line):
+        return None
+    return _expand(value), next_pos
+
+
+def _label(text):
+    return " ".join(text.casefold().split())
+
+
+def _definitions(lines):
+    definitions = {}
+    for i, line in enumerate(lines):
+        match = _DEFINITION.match(line)
+        if not match or not (key := _label(match[1])):
+            continue
+        row, pos = i, match.end()
+        if pos == len(line) and i + 1 < len(lines):
+            row, pos = i + 1, 0
+        if value := _destination(lines[row], pos, inline=False):
+            definitions.setdefault(key, value[0])
+            lines[i] = lines[row] = ""
+    return definitions
+
+
+def _suffix(line, start, close, definitions):
+    pos = close + 1
+    if line.startswith("(", pos):
+        if dest := _destination(line, pos + 1, inline=True):
+            return dest
+    if not definitions:
+        return None
+    ref = _REFERENCE.match(line, pos)
+    if ref and ref[1]:
+        key = _label(ref[1])
+    elif close - start <= 1000:
+        key = _label(line[start+1:close])
+    else:
+        return None
+    if key in definitions:
+        return definitions[key], ref.end() if ref else pos
+    return None
+
+
+def _links(line, definitions):
+    # A stack keeps the image in [![alt](picture)](page) separate from its
+    # enclosing link. Consume each matched destination and optional title once.
+    stack = []
+    pos = 0
+    while pos < len(line):
+        char = line[pos]
+        if char == "\\":
+            pos += 2
+            continue
+        if char == "<" and (tag := _TAG.match(line, pos)):
+            pos = tag.end()
+            continue
+        if char == "[" or line.startswith("![", pos):
+            image = char == "!"
+            pos += int(image)
+            stack.append((pos, "image" if image else "link"))
+        elif char == "]" and stack:
+            start, kind = stack.pop()
+            if dest := _suffix(line, start, pos, definitions):
+                yield pos + 1, dest[1], kind, dest[0]
+                pos = dest[1]
+                continue
+        pos += 1
+
+
+def _slug(title, definitions):
+    # Keep the displayed labels and code contents, without destination text.
+    parts, start = [], 0
+    for pos, end, _, _ in _links(_mask_code(title), definitions):
+        parts.append(title[start:pos])
+        start = end
+    text = _TAG.sub("", "".join(parts) + title[start:])
+    text = _expand(_EMPHASIS.sub("", text)).strip().lower().replace(" ", "-")
+    return "".join(ch for ch in text if ch in "-_" or category(ch)[0] in "LMN")
+
+
+def read_document(markdown: str) -> Document:
+    lines = _prose(markdown)
+    # Restrict matching backticks to their paragraph. Preserve the original
+    # headings separately so code such as `--help` contributes to the slug.
+    masked = "\n\n".join(_mask_code(p) for p in "\n".join(lines).split("\n\n")).split("\n")
+    definitions = _definitions(masked)
+    anchors, links = set(), []
+    for number, line in enumerate(masked, 1):
+        if "<" in line:
+            for tag in _TAG.finditer(line):
+                for attr in _ANCHOR.finditer(tag[0]):
+                    anchors.add(unescape(next(s for s in attr.groups() if s is not None)))
+        if "[" in line:
+            for _, _, kind, destination in _links(line, definitions):
+                links.append((number, kind, destination))
+
+    # Reserve generated anchor IDs independently of explicit custom anchors.
+    taken = {}
+    for heading in parse("\n".join(lines))[1:]:
+        slug = base = _slug(heading.title, definitions)
+        while slug in taken:
+            taken[base] += 1
+            slug = f"{base}-{taken[base]}"
+        taken[slug] = 0
+    return Document(anchors.union(taken), links)

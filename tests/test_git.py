@@ -19,7 +19,9 @@ from tests.test_output import PageAudit, ROOT
 
 
 @skipUnless(shutil.which("git"), "Git integration tests need Git")
-class GitReview(TestCase):
+class GitFixture(TestCase):
+    mode = "--git"
+
     def setUp(self):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -49,7 +51,7 @@ class GitReview(TestCase):
 
     def cli(self, *args, status=0):
         proc = subprocess.run(
-            [sys.executable, "-m", "inkdiff", "--git", "HEAD^", "HEAD",
+            [sys.executable, "-m", "inkdiff", self.mode, "HEAD^", "HEAD",
              "--repo", str(self.repo), *map(str, args)],
             cwd=ROOT, capture_output=True, encoding="utf-8", env=self.env,
         )
@@ -57,6 +59,8 @@ class GitReview(TestCase):
         self.assertNotIn("Traceback", proc.stderr)
         return proc
 
+
+class GitReview(GitFixture):
     def test_git_tree_inventory_uses_commits_and_batched_blobs(self):
         self.write("docs/Old.md", "Unchanged text.")
         self.write("changelog.MARKDOWN", "First second\nthird.")

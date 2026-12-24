@@ -7,7 +7,7 @@ from pathlib import Path
 import shutil
 import sys
 
-from . import __version__, compare, compare_git
+from . import __version__, compare, compare_git, compare_links
 from .gitreview import TAGS
 from .terminal import printable, render_text
 
@@ -30,7 +30,7 @@ def _write(path, output):
 
 
 def _check(report, args):
-    if args.check:
+    if args.check or "broken-links" in (args.fail_on or ()):
         return report["changed"]
     stats = report["summary"]
     return any(
@@ -43,14 +43,17 @@ def _check(report, args):
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="inkdiff",
-        description="Review two Markdown drafts or all Markdown files between Git commits.",
-        epilog="Returns 0 on success, 1 for selected changes, and 2 for usage or input errors.",
+        description="Review Markdown drafts, compare commits, or check local links across a repository.",
+        epilog="Returns 0 on success, 1 for selected findings, and 2 for usage or input errors.",
         allow_abbrev=False,
     )
     parser.add_argument("before", help="original Markdown file or Git base revision")
     parser.add_argument("after", help="revised Markdown file or Git head revision")
-    parser.add_argument("--git", action="store_true", help="compare two local Git commits")
-    parser.add_argument("--repo", type=Path, help="repository for --git (default: current directory)")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--git", action="store_true", help="review changed Markdown files in two commits")
+    mode.add_argument("--links", action="store_true",
+                      help="check local links in all Markdown files in two commits")
+    parser.add_argument("--repo", type=Path, help="repository for --git or --links (default: current directory)")
     parser.add_argument(
         "-f",
         "--format",
@@ -59,25 +62,34 @@ def main(argv=None):
         help="report format (defaults to text)",
     )
     parser.add_argument("-o", "--output", type=Path, help="write to a new file instead of stdout")
-    parser.add_argument("--summary", action="store_true", help="only list sections or files (text)")
+    parser.add_argument("--summary", action="store_true", help="short text report")
     checks = parser.add_mutually_exclusive_group()
     checks.add_argument(
-        "--check", action="store_true", help="exit 1 on editorial changes or Git path changes"
+        "--check", action="store_true",
+        help="exit 1 for editorial or path changes, or for new breakage with --links",
     )
     checks.add_argument(
-        "--fail-on", action="append", choices=(*TAGS, "paths"),
-        help="exit 1 for this finding (repeat to match any selected category)",
+        "--fail-on", action="append", choices=(*TAGS, "paths", "broken-links"),
+        help="exit 1 on any selected cue (repeatable). Use broken-links with --links only",
     )
     parser.add_argument("--no-color", action="store_true", help="disable terminal colors")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = parser.parse_args(argv)
     if args.summary and args.format != "text":
         parser.error("--summary requires --format text")
-    if not args.git and (args.repo is not None or "paths" in (args.fail_on or ())):
-        parser.error("--repo and --fail-on paths require --git")
+    if args.repo is not None and not (args.git or args.links):
+        parser.error("--repo requires --git or --links")
+    cues = set(args.fail_on or ())
+    if args.links and cues - {"broken-links"}:
+        parser.error("--links only accepts --fail-on broken-links")
+    if not args.links and "broken-links" in cues:
+        parser.error("--fail-on broken-links requires --links")
+    if not args.git and "paths" in cues:
+        parser.error("--fail-on paths requires --git")
     try:
-        if args.git:
-            report = compare_git(args.repo or Path.cwd(), args.before, args.after)
+        if args.git or args.links:
+            review = compare_links if args.links else compare_git
+            report = review(args.repo or Path.cwd(), args.before, args.after)
         else:
             before, after = Path(args.before), Path(args.after)
             report = compare(
@@ -86,7 +98,9 @@ def main(argv=None):
         if args.format == "json":
             output = json.dumps(report, ensure_ascii=False, indent=2)
         elif args.format == "html":
-            if args.git:
+            if args.links:
+                from .links_view import render_links as render_html
+            elif args.git:
                 from .overview import render_git_html as render_html
             else:
                 from .html import render_html
@@ -94,7 +108,11 @@ def main(argv=None):
         else:
             tty = sys.stdout.isatty() and not args.output
             renderer = render_text
-            if args.git:
+            if args.links:
+                from .terminal import render_links_text
+
+                renderer = render_links_text
+            elif args.git:
                 from .overview import render_git_text
 
                 renderer = render_git_text

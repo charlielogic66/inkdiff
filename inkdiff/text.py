@@ -83,7 +83,7 @@ def _destination_end(text: str, start: int) -> int:
     return pos
 
 
-def _inline_code(text: str) -> tuple[list[str], str]:
+def _code_spans(text: str):
     spans = list(_TICKS.finditer(text))
     by_size = {}
     closing = {}
@@ -92,12 +92,19 @@ def _inline_code(text: str) -> tuple[list[str], str]:
         if size in by_size:
             closing[tick.start()] = by_size[size]
         by_size[size] = tick
-    code, prose = [], []
     pos = 0
     for tick in spans:
         if tick.start() < pos or tick.start() not in closing:
             continue
         closer = closing[tick.start()]
+        yield tick, closer
+        pos = closer.end()
+
+
+def _inline_code(text: str) -> tuple[list[str], str]:
+    code, prose = [], []
+    pos = 0
+    for tick, closer in _code_spans(text):
         code.append(text[tick.end() : closer.start()])
         prose.append(text[pos : tick.start()])
         pos = closer.end()

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "inkdiff"
-version = "0.2.0"
+version = "0.3.0"
 description = "Review Markdown revisions by section, paragraph, and destination"
 readme = "README.md"
 license = {text = "MIT"}

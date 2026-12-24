@@ -30,6 +30,29 @@ def counts(n, noun):
     return f"{n} {noun}{'' if n == 1 else 's'}"
 
 
+def render_links_text(report: dict, *, color=False, width=90, summary_only=False) -> str:
+    def literal(value):
+        return printable(value).replace("\t", r"\t").replace("\n", r"\n")
+
+    totals = report["summary"]
+    lines = [
+        f"Inkdiff  Local links  {report['before_commit'][:12]} → {report['after_commit'][:12]}",
+        f"Markdown files  {totals['before_files']} → {totals['after_files']}  ·  "
+        f"Links checked  {totals['before_links']} → {totals['after_links']}",
+        f"Broken links  {totals['new']} new  ·  {totals['existing']} existing  ·  {totals['fixed']} fixed",
+    ]
+    if not summary_only:
+        for group, label, style in (("new", "New", 31), ("existing", "Existing", 33),
+                                    ("fixed", "Fixed or removed · base revision", 32)):
+            if not report[group]:
+                continue
+            lines.extend(("", f"\033[1;{style}m{label}\033[0m" if color else label))
+            for entry in report[group]:
+                lines.append(f"{literal(entry['source'])}:{entry['line']}  {entry['reason']}  "
+                             f"{entry['kind']} → {literal(entry['destination'])}")
+    return "\n".join(lines)
+
+
 def movement(entry):
     before, after = entry["before"], entry["after"]
     if "moved" not in entry["changes"]:

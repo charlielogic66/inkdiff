@@ -32,7 +32,7 @@ def _git(repo, *args, data=b""):
             input=data, capture_output=True, env=env, check=False,
         )
     except FileNotFoundError as exc:
-        raise ValueError("Git is required for --git. Install Git and check your PATH.") from exc
+        raise ValueError("Git is required for --git and --links. Install Git and check your PATH.") from exc
     if proc.returncode:
         why = proc.stderr.decode("utf-8", "replace").strip()
         raise ValueError(why or f"Git {args[0]} failed with status {proc.returncode}")
@@ -109,15 +109,19 @@ def _blobs(repo, names):
     return texts
 
 
-def compare_git(repo: str | Path, base: str, head: str) -> dict:
-    """Compare two local Git commits. Paths are relative to the repository root."""
-    before, after = _resolve(repo, base), _resolve(repo, head)
+def _diff(repo, before, after):
     raw = _git(
         repo, "diff-tree", "-r", "--no-commit-id", "--no-abbrev", "--raw", "-z",
         "--no-ext-diff", "--no-textconv", "--no-color", "--ignore-submodules=all",
         "-M50%", "-l400", before, after, "--",
     )
-    changes = sorted(_changes(raw), key=lambda item: item[2] or item[1])
+    return sorted(_changes(raw), key=lambda item: item[2] or item[1])
+
+
+def compare_git(repo: str | Path, base: str, head: str) -> dict:
+    """Compare two local Git commits. Paths are relative to the repository root."""
+    before, after = _resolve(repo, base), _resolve(repo, head)
+    changes = _diff(repo, before, after)
     names = {}
     for _, old, new, a, b in changes:
         if a:
