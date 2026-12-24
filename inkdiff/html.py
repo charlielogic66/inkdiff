@@ -160,7 +160,8 @@ def render_html(report: dict) -> str:
     return _page(heading, content, CSS, JS, "Navigate")
 
 
-def _page(heading, content, css, js, navigation):
+def _page(heading, content, css, js, navigation, *,
+          footer="Soft line wraps are ignored. A moved block can also be edited."):
     return f"""<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
@@ -178,7 +179,7 @@ def _page(heading, content, css, js, navigation):
 </div></header>
 <div class="wrap">
 {content}
-  <footer>Inkdiff &nbsp; · &nbsp; Soft line wraps are ignored. A moved block can also be edited.</footer>
+  <footer>Inkdiff &nbsp; · &nbsp; {_safe(footer)}</footer>
 </div>
 <script>{js}</script>
 </body></html>"""
