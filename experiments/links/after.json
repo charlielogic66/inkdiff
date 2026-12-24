@@ -1,0 +1,307 @@
+{
+  "inkdiff_version": "0.3.0",
+  "projects": {
+    "mdbook": {
+      "controlled": {
+        "anchors": 2,
+        "deletion_new": 24,
+        "heading_new": 2,
+        "html_new": 24,
+        "links": 24,
+        "prose": 5,
+        "restoration_fixed": 24,
+        "shift_existing": 24,
+        "shift_new": 0,
+        "sources": 8,
+        "targets": 17,
+        "wrapped_new": 5
+      },
+      "documents": 35,
+      "intervals": [
+        {
+          "after_excluded": 0,
+          "after_files": 162,
+          "after_links": 157,
+          "base": "v0.4.40",
+          "before_excluded": 0,
+          "before_files": 89,
+          "before_links": 167,
+          "excluding_tests": {
+            "after_excluded": 98,
+            "after_files": 64,
+            "after_links": 92,
+            "before_excluded": 27,
+            "before_files": 62,
+            "before_links": 90,
+            "existing": 8,
+            "fixed": 0,
+            "new": 0,
+            "new_evidence": {},
+            "new_reasons": {},
+            "new_unchanged_source": 0
+          },
+          "existing": 8,
+          "fixed": 65,
+          "head": "v0.4.52",
+          "new": 21,
+          "new_evidence": {
+            "test-tree": 21
+          },
+          "new_reasons": {
+            "missing-file": 21
+          },
+          "new_unchanged_source": 0
+        }
+      ],
+      "versions": {
+        "v0.4.40": "94b922d27aea47183ebf270e2f6f32561d960852",
+        "v0.4.52": "f6dd0a4a13dfbf02a31ad8494e671fcddf832e48"
+      }
+    },
+    "mkdocs": {
+      "controlled": {
+        "anchors": 6,
+        "deletion_new": 20,
+        "heading_new": 6,
+        "html_new": 20,
+        "links": 20,
+        "prose": 3,
+        "restoration_fixed": 20,
+        "shift_existing": 20,
+        "shift_new": 0,
+        "sources": 6,
+        "targets": 13,
+        "wrapped_new": 3
+      },
+      "documents": 19,
+      "intervals": [
+        {
+          "after_excluded": 0,
+          "after_files": 37,
+          "after_links": 332,
+          "base": "1.4.3",
+          "before_excluded": 0,
+          "before_files": 37,
+          "before_links": 310,
+          "excluding_tests": {
+            "after_excluded": 0,
+            "after_files": 37,
+            "after_links": 332,
+            "before_excluded": 0,
+            "before_files": 37,
+            "before_links": 310,
+            "existing": 38,
+            "fixed": 4,
+            "new": 1,
+            "new_evidence": {
+              "generated-page": 1
+            },
+            "new_reasons": {
+              "missing-anchor": 1
+            },
+            "new_unchanged_source": 0
+          },
+          "existing": 38,
+          "fixed": 4,
+          "head": "1.5.3",
+          "new": 1,
+          "new_evidence": {
+            "generated-page": 1
+          },
+          "new_reasons": {
+            "missing-anchor": 1
+          },
+          "new_unchanged_source": 0
+        },
+        {
+          "after_excluded": 0,
+          "after_files": 37,
+          "after_links": 329,
+          "base": "1.5.3",
+          "before_excluded": 0,
+          "before_files": 37,
+          "before_links": 332,
+          "excluding_tests": {
+            "after_excluded": 0,
+            "after_files": 37,
+            "after_links": 329,
+            "before_excluded": 0,
+            "before_files": 37,
+            "before_links": 332,
+            "existing": 21,
+            "fixed": 18,
+            "new": 7,
+            "new_evidence": {
+              "included-heading": 6,
+              "slash-after-file": 1
+            },
+            "new_reasons": {
+              "missing-anchor": 6,
+              "missing-file": 1
+            },
+            "new_unchanged_source": 0
+          },
+          "existing": 21,
+          "fixed": 18,
+          "head": "1.6.1",
+          "new": 7,
+          "new_evidence": {
+            "included-heading": 6,
+            "slash-after-file": 1
+          },
+          "new_reasons": {
+            "missing-anchor": 6,
+            "missing-file": 1
+          },
+          "new_unchanged_source": 0
+        }
+      ],
+      "versions": {
+        "1.4.3": "3d1b0113c2e3785c59f263c1bff9a76382dc883e",
+        "1.5.3": "00b648f0884244a139f034554b59a032113176f6",
+        "1.6.1": "bb7e8b62185b11d9f59bb7f50b13c15134f62f8a"
+      }
+    },
+    "uv": {
+      "controlled": {
+        "anchors": 64,
+        "deletion_new": 196,
+        "heading_new": 64,
+        "html_new": 196,
+        "links": 196,
+        "prose": 42,
+        "restoration_fixed": 196,
+        "shift_existing": 196,
+        "shift_new": 0,
+        "sources": 60,
+        "targets": 64,
+        "wrapped_new": 42
+      },
+      "documents": 73,
+      "intervals": [
+        {
+          "after_excluded": 0,
+          "after_files": 96,
+          "after_links": 1953,
+          "base": "0.6.0",
+          "before_excluded": 0,
+          "before_files": 88,
+          "before_links": 495,
+          "excluding_tests": {
+            "after_excluded": 0,
+            "after_files": 96,
+            "after_links": 1953,
+            "before_excluded": 0,
+            "before_files": 88,
+            "before_links": 495,
+            "existing": 2,
+            "fixed": 1,
+            "new": 2,
+            "new_evidence": {
+              "parenthesized-url": 1,
+              "slash-after-file": 1
+            },
+            "new_reasons": {
+              "missing-file": 2
+            },
+            "new_unchanged_source": 0
+          },
+          "existing": 2,
+          "fixed": 1,
+          "head": "0.7.0",
+          "new": 2,
+          "new_evidence": {
+            "parenthesized-url": 1,
+            "slash-after-file": 1
+          },
+          "new_reasons": {
+            "missing-file": 2
+          },
+          "new_unchanged_source": 0
+        },
+        {
+          "after_excluded": 0,
+          "after_files": 99,
+          "after_links": 2093,
+          "base": "0.7.0",
+          "before_excluded": 0,
+          "before_files": 96,
+          "before_links": 1953,
+          "excluding_tests": {
+            "after_excluded": 0,
+            "after_files": 99,
+            "after_links": 2093,
+            "before_excluded": 0,
+            "before_files": 96,
+            "before_links": 1953,
+            "existing": 4,
+            "fixed": 0,
+            "new": 1,
+            "new_evidence": {
+              "other-anchor": 1
+            },
+            "new_reasons": {
+              "missing-anchor": 1
+            },
+            "new_unchanged_source": 0
+          },
+          "existing": 4,
+          "fixed": 0,
+          "head": "0.8.0",
+          "new": 1,
+          "new_evidence": {
+            "other-anchor": 1
+          },
+          "new_reasons": {
+            "missing-anchor": 1
+          },
+          "new_unchanged_source": 0
+        },
+        {
+          "after_excluded": 0,
+          "after_files": 111,
+          "after_links": 2289,
+          "base": "0.8.0",
+          "before_excluded": 0,
+          "before_files": 99,
+          "before_links": 2093,
+          "excluding_tests": {
+            "after_excluded": 0,
+            "after_files": 111,
+            "after_links": 2289,
+            "before_excluded": 0,
+            "before_files": 99,
+            "before_links": 2093,
+            "existing": 4,
+            "fixed": 1,
+            "new": 1,
+            "new_evidence": {
+              "other-anchor": 1
+            },
+            "new_reasons": {
+              "missing-anchor": 1
+            },
+            "new_unchanged_source": 0
+          },
+          "existing": 4,
+          "fixed": 1,
+          "head": "0.9.0",
+          "new": 1,
+          "new_evidence": {
+            "other-anchor": 1
+          },
+          "new_reasons": {
+            "missing-anchor": 1
+          },
+          "new_unchanged_source": 0
+        }
+      ],
+      "versions": {
+        "0.6.0": "591f38c25e577d29bb4fd0dde7cdb614f3129bfc",
+        "0.7.0": "62bca8c34ca5bd192dffc923552e80056588e05b",
+        "0.8.0": "0b23572941e271086485227f7c2b5c440062660f",
+        "0.9.0": "39b6886536b20a239453b9abce590bbadd99a314"
+      }
+    }
+  }
+}

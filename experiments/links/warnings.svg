@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 355" role="img" aria-labelledby="title desc">
+<title id="title">Where did the new warnings come from?</title>
+<desc id="desc">Initial checker. 5 review candidates, 7 includes or generators, 19 test sources, 35 declared ids. Revised checker. 5 review candidates, 7 includes or generators, 21 test sources, 0 declared ids. Excluding tests. 5 review candidates, 7 includes or generators, 0 test sources, 0 declared ids.</desc>
+<rect width="900" height="355" rx="16" fill="#f6f4eb"/>
+<g font-family="Arial, sans-serif" fill="#143f38">
+<text x="32" y="35" font-size="13" letter-spacing="2" font-weight="bold">INKDIFF   /   SIX RELEASE COMPARISONS</text>
+<text x="32" y="78" font-size="32" font-family="Georgia, serif">Where did the new warnings come from?</text>
+<rect x="32" y="104" width="14" height="14" rx="3" fill="#0d6957"/>
+<text x="54" y="117" font-size="16">Review candidates</text>
+<rect x="241" y="104" width="14" height="14" rx="3" fill="#356288"/>
+<text x="263" y="117" font-size="16">Includes or generators</text>
+<rect x="491" y="104" width="14" height="14" rx="3" fill="#935128"/>
+<text x="513" y="117" font-size="16">Test sources</text>
+<rect x="679" y="104" width="14" height="14" rx="3" fill="#67528a"/>
+<text x="701" y="117" font-size="16">Declared IDs</text>
+<text x="32" y="171" font-size="18">Initial checker</text>
+<rect x="205.000" y="149" width="45.455" height="32" fill="#0d6957"/>
+<text x="227.727" y="171" font-size="17" text-anchor="middle" fill="white">5</text>
+<rect x="250.455" y="149" width="63.636" height="32" fill="#356288"/>
+<text x="282.273" y="171" font-size="17" text-anchor="middle" fill="white">7</text>
+<rect x="314.091" y="149" width="172.727" height="32" fill="#935128"/>
+<text x="400.455" y="171" font-size="17" text-anchor="middle" fill="white">19</text>
+<rect x="486.818" y="149" width="318.182" height="32" fill="#67528a"/>
+<text x="645.909" y="171" font-size="17" text-anchor="middle" fill="white">35</text>
+<text x="818.000" y="171" font-size="19" font-weight="bold">66</text>
+<text x="32" y="222" font-size="18">Revised checker</text>
+<rect x="205.000" y="200" width="45.455" height="32" fill="#0d6957"/>
+<text x="227.727" y="222" font-size="17" text-anchor="middle" fill="white">5</text>
+<rect x="250.455" y="200" width="63.636" height="32" fill="#356288"/>
+<text x="282.273" y="222" font-size="17" text-anchor="middle" fill="white">7</text>
+<rect x="314.091" y="200" width="190.909" height="32" fill="#935128"/>
+<text x="409.545" y="222" font-size="17" text-anchor="middle" fill="white">21</text>
+<text x="518.000" y="222" font-size="19" font-weight="bold">33</text>
+<text x="32" y="273" font-size="18">Excluding tests</text>
+<rect x="205.000" y="251" width="45.455" height="32" fill="#0d6957"/>
+<text x="227.727" y="273" font-size="17" text-anchor="middle" fill="white">5</text>
+<rect x="250.455" y="251" width="63.636" height="32" fill="#356288"/>
+<text x="282.273" y="273" font-size="17" text-anchor="middle" fill="white">7</text>
+<text x="327.091" y="273" font-size="19" font-weight="bold">12</text>
+<path d="M32 303h836" stroke="#c9d2c8"/>
+<text x="32" y="333" font-size="16">Each warning counts one occurrence. The last row repeats the revised scan without test sources.</text>
+</g></svg>
