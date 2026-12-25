@@ -164,7 +164,7 @@ const InkAnchor = (() => {
     return 'retargeted';
   }
 
-  function compare(before, after, links) {
+  function compare(before, after, links, fixes = null) {
     // Bound work for live updates. Reject over-limit input, never truncate it.
     if (Math.max(before.length, after.length, links.length) > 100000) {
       throw new Error('Use up to 100,000 characters in each editor.');
@@ -173,6 +173,12 @@ const InkAnchor = (() => {
     const left = outline(before, root, 'before');
     const right = outline(after, root, 'after');
     const results = [];
+    const starts = [0];
+    if (fixes) {
+      for (let i = 0; i < links.length; i++) {
+        if (links[i] === '\n') starts.push(i + 1);
+      }
+    }
     let skipped = 0;
     for (const link of occurrences(links)) {
       if (results.length + skipped >= 500) throw new Error('Use up to 500 links per comparison.');
@@ -182,21 +188,147 @@ const InkAnchor = (() => {
         continue;
       }
       const {line, start, text, destination, offset} = link;
-      const old = left.byId.get(id);
+      const position = fixes ? starts[line - 1] + start : null;
+      const fix = fixes?.get(position);
+      // Keep the old fragment on the left. Looking up the new ID in both
+      // drafts can turn a successful correction into a second false warning.
+      const old = left.byId.get(fix ? fix.originalId : id);
       const current = right.byId.get(id);
-      const status = assess(old, current, right.byId);
+      let status = assess(old, current, right.byId);
+      if (fix) {
+        const verified = fix.updated === text && status === 'unchanged' &&
+          !old.custom && !current.custom && old.heading.path.length === fix.path.length &&
+          old.heading.path.every((part, i) => part === fix.path[i]);
+        status = verified ? 'verified' : 'stale';
+      }
       const suggested = status === 'retargeted' ? old.node.after.heading : null;
       const replacement = suggested
         ? text.slice(0, offset + destination.indexOf('#') + 1) +
           encodeURIComponent(suggested.id) + text.slice(offset + destination.length)
         : null;
       results.push({line, start, text, destination, before: old?.heading || null,
-        after: current?.heading || null, suggested, replacement, status});
+        after: current?.heading || null, suggested, replacement, status,
+        ...(fixes ? {position, fix} : {})});
     }
     return {before: left.headings, after: right.headings, results, skipped};
   }
 
-  return {compare};
+  function counts(items) {
+    const tally = new Map();
+    for (const item of items) tally.set(item, (tally.get(item) || 0) + 1);
+    return tally;
+  }
+
+  // Optional earlier referring text. Only a literal plain inline link that
+  // occurs once on each side can survive an edit to its surrounding prose.
+  function sourceChecks(rows, earlier, incoming) {
+    const compareSource = text => {
+      const lines = text.split('\n');
+      const uses = compare('', '', text).results;
+      return {
+        lines, uses, tokens: counts(uses.map(row => row.text)),
+        occurrences: counts(uses.map(row => lines[row.line - 1]))
+      };
+    };
+    const base = compareSource(earlier);
+    const head = compareSource(incoming);
+    for (const [i, row] of rows.entries()) {
+      if (row.status !== 'retargeted' && row.status !== 'verified') continue;
+      const line = head.lines[row.line - 1];
+      const token = row.fix?.original || row.text;
+      const aligned = head.uses[i]?.text === token && head.uses[i].line === row.line;
+      if (aligned && base.occurrences.get(line) === head.occurrences.get(line)) continue;
+      const plain = /^\[[^\[\]\\]*\]\([^\s<>()\\]+\)$/.test(token);
+      if (row.fix) row.status = 'stale';
+      else if (aligned && plain && base.tokens.get(token) === 1 && head.tokens.get(token) === 1) {
+        row.status = 'review';
+      } else {
+        row.status = 'unmatched';
+        row.suggested = null;
+      }
+      row.replacement = null;
+    }
+  }
+
+  class LinksDraft {
+    constructor(text) {
+      this.text = text.replace(/\r\n?/g, '\n');
+      this.fixes = new Map();
+    }
+
+    compare(before, after, earlier = null) {
+      const report = compare(before, after, this.text, this.fixes);
+      if (earlier !== null) {
+        // Compare the incoming prose before our own substitutions. Otherwise
+        // repairing one link could disqualify its neighbor on the same line.
+        const pieces = [];
+        let start = 0;
+        for (const [position, fix] of [...this.fixes].sort(([a], [b]) => a - b)) {
+          pieces.push(this.text.slice(start, position), fix.original);
+          start = position + fix.updated.length;
+        }
+        pieces.push(this.text.slice(start));
+        sourceChecks(report.results, earlier, pieces.join(''));
+      }
+      return report;
+    }
+
+    // Preserve precise offsets across edits outside a corrected occurrence.
+    // If an edit touches it, retire its undo record instead of overwriting
+    // the user's new text. Never relocate an undo by searching for a label.
+    edit(text, start, end) {
+      text = text.replace(/\r\n?/g, '\n');
+      if (start === undefined) {
+        if (text === this.text) return this;
+        const limit = Math.min(text.length, this.text.length);
+        let prefix = 0, suffix = 0;
+        while (prefix < limit && text[prefix] === this.text[prefix]) prefix++;
+        while (suffix < limit && text.at(-1 - suffix) === this.text.at(-1 - suffix)) suffix++;
+        // A repeated run can belong to either side of a deletion. Keep only
+        // the part guaranteed to be unchanged under both interpretations.
+        start = Math.min(prefix, limit - suffix);
+        end = this.text.length - Math.min(suffix, limit - prefix);
+      }
+      const next = new LinksDraft(text);
+      const shift = next.text.length - this.text.length;
+      for (const [position, fix] of this.fixes) {
+        if (position + fix.updated.length <= start) next.fixes.set(position, fix);
+        else if (position >= end) next.fixes.set(position + shift, fix);
+      }
+      return next;
+    }
+
+    // Both operations return a new draft. Failure leaves the editor untouched.
+    change(before, after, index, selected, earlier = null) {
+      const report = this.compare(before, after, earlier);
+      const link = report.results[index];
+      if (!link || link.text !== selected.text || link.position !== selected.position ||
+          link.fix !== selected.fix || link.replacement !== selected.replacement ||
+          (!link.fix && link.status !== 'retargeted')) {
+        throw new Error('This link changed. Review it again before editing.');
+      }
+      const {position, text, fix} = link;
+      const updated = fix ? fix.original : link.replacement;
+      const end = position + text.length;
+      if (this.text.slice(position, end) !== text || (fix && text !== fix.updated)) {
+        throw new Error('The selected text changed. No edit was made.');
+      }
+      const next = this.edit(this.text.slice(0, position) + updated + this.text.slice(end), position, end);
+      if (!fix) {
+        next.fixes.set(position, {
+          original: text, updated, originalId: link.before.id, path: link.before.path
+        });
+      }
+      const checked = next.compare(before, after, earlier).results;
+      if (checked.length !== report.results.length || checked[index]?.text !== updated ||
+          checked[index]?.position !== position || (!fix && checked[index].status !== 'verified')) {
+        throw new Error('The change could not be verified. No edit was made.');
+      }
+      return next;
+    }
+  }
+
+  return {compare, LinksDraft};
 })();
 
 if (typeof module !== 'undefined') module.exports = InkAnchor;

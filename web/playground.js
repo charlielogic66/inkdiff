@@ -8,6 +8,7 @@
   const mac = '[macOS setup](guide.md#setup-1)';
   const examples = {
     insert: [original, revised, mac],
+    prose: [original, revised, 'Before downloading, see ' + mac + ' for prerequisites.', mac],
     missing: [original, original.replace('### Setup\nOpen Installer.pkg.', '### First run\nOpen Installer.pkg.'), mac],
     mixed: [original, revised, [mac, '[Linux setup](guide.md#setup)', '[macOS](guide.md#macos)', '[Help](guide.md#help)'].join('\n')],
     ambiguous: [original, revised + '\n\n## macOS\n### Setup\nUse the package manager.', mac],
@@ -17,6 +18,10 @@
 
   const labels = {
     retargeted: ['Retargeted', 'turn', ''],
+    review: ['Review only', 'warn', 'The surrounding text changed. Check whether the writer still intended the original section.'],
+    unmatched: ['Needs review', 'warn', 'The earlier text has no unique, unchanged inline match. Check the intended destination manually.'],
+    verified: ['Fix verified', 'check', 'The new link reaches the original heading path.'],
+    stale: ['Recheck fix', 'warn', 'The drafts changed. Inkdiff can no longer verify this correction. Undo it or check the link manually.'],
     missing: ['Broken link', 'warn', 'This heading ID disappeared in the revised draft. Check whether the section was removed or renamed.'],
     existing: ['Already broken', 'warn', 'Neither draft has this heading ID. Check the spelling of the fragment and the target file.'],
     fixed: ['Now resolves', 'check', 'Only the revised draft has this heading ID. Check that this is the section you intended.'],
@@ -28,7 +33,9 @@
   let comparison;
   let finding;
   let pending = '';
-  let drafts = [...examples.custom];
+  // Examples and the user's drafts have independent, in-memory histories.
+  const sessions = new Map();
+  let session;
   const example = $('#example');
   const introduction = $('.intro p').textContent;
   const inputs = Object.fromEntries(fields.map(id => [id, $('#' + id)]));
@@ -51,10 +58,11 @@
       this.headings = new Map(comparison?.[this.id]?.map(heading => [heading.line, heading]));
       this.marks = new Map();
       if (finding) {
-        if (this.id === 'links') this.marks.set(finding.line, 'focused');
+        const verified = finding.status === 'verified';
+        if (this.id === 'links') this.marks.set(finding.line, verified ? 'new' : 'focused');
         if (this.id === 'before' && finding.before) this.marks.set(finding.before.line, 'old');
         if (this.id === 'after') {
-          if (finding.after) this.marks.set(finding.after.line, 'now');
+          if (finding.after) this.marks.set(finding.after.line, verified ? 'new' : 'now');
           if (finding.suggested) this.marks.set(finding.suggested.line, 'new');
         }
       }
@@ -165,6 +173,15 @@
     for (const editor of Object.values(editors)) editor.update();
     $('#manual').hidden = true;
     $('#manual textarea').value = '';
+    $('#change-error').textContent = '';
+    const verifiedCount = comparison?.results.filter(row => row.status === 'verified').length || 0;
+    const pendingCount = comparison?.results.filter(row =>
+      !['unchanged', 'verified', 'fixed'].includes(row.status)).length || 0;
+    $('#export').hidden = !session.links.text || (!session.editedLinks && !session.links.fixes.size);
+    $('#progress').textContent = session.links.fixes.size
+      ? verifiedCount + (verifiedCount === 1 ? ' fix verified' : ' fixes verified') +
+        (pendingCount ? ' · ' + pendingCount + ' to review' : '')
+      : 'Incoming links draft';
     $('#single').hidden = count > 1;
     $('#single').textContent = count === 1 ? '1 link' : '0 links';
     $('.pager').hidden = count <= 1;
@@ -180,13 +197,13 @@
       const title = pending || 'Add a local link';
       $('#empty h3').textContent = title;
       $('#empty p').textContent = pending
-        ? 'Edit the drafts and the unchanged links to update this review.'
-        : 'Paste a link like [Setup](guide.md#setup) or a fragment like #setup in the unchanged links field.';
+        ? 'Edit the drafts and incoming links to update this review.'
+        : 'Paste a link like [Setup](guide.md#setup) or a fragment like #setup in Incoming links.';
       $('#live').textContent = title;
       return;
     }
 
-    const {status, before, after, suggested, destination} = finding;
+    const {status, before, after, suggested, destination, fix} = finding;
     const [state, icon, message] = labels[status];
     $('#jump').textContent = state + ' · See link review ↑';
     $('#review').dataset.state = status;
@@ -200,16 +217,26 @@
     showPath('#current', after);
     jump('#was', before, 'before');
     jump('#now', after, 'after');
+    $('#was-id').textContent = fix ? '#' + fix.originalId : '';
+    $('#now-id').textContent = fix ? destination.slice(hash) : '';
     jump('#fix-line', suggested, 'after');
-    $('#fix-label').hidden = $('#copy-link').hidden = $('#diff').hidden = !suggested;
+    $('#apply').hidden = status !== 'retargeted';
+    $('#undo').hidden = !fix;
+    const verified = status === 'verified';
+    $('#fix-label').hidden = $('#diff').hidden = !suggested && !verified;
+    $('#copy-link').hidden = !finding.replacement && !verified;
+    $('#change-label').textContent = verified ? 'Corrected link' : 'Suggested change';
     $('#message').textContent = message;
-    $('#message').hidden = !!suggested;
-    $('#reason').hidden = !suggested;
+    $('#message').hidden = !!suggested || verified;
+    $('#reason').hidden = !suggested && !verified;
     if (suggested) {
       const replacement = document.createElement('strong');
       replacement.textContent = '#' + encodeURIComponent(suggested.id);
       $('#diff').replaceChildren(destination.slice(0, hash), replacement);
-      $('#reason').textContent = 'This restores the original destination.';
+      $('#reason').textContent = status === 'review' ? message : 'Try this change in Incoming links.';
+    } else if (verified) {
+      $('#diff').textContent = finding.text;
+      $('#reason').textContent = message;
     }
     $('#live').textContent = state + ' · ' + destination +
       (suggested ? ' · Suggested change ' + $('#diff').textContent : '');
@@ -220,10 +247,10 @@
     comparison = null;
     const missing = fields.find(field => !inputs[field].value.trim());
     if (missing) {
-      pending = {before: 'Add the original draft', after: 'Add the revised draft', links: 'Add an unchanged link'}[missing];
+      pending = {before: 'Add the original draft', after: 'Add the revised draft', links: 'Add an incoming link'}[missing];
     } else {
       try {
-        comparison = InkAnchor.compare(...fields.map(field => inputs[field].value));
+        comparison = session.links.compare(inputs.before.value, inputs.after.value, session.earlier);
       } catch (error) {
         pending = error.message;
       }
@@ -262,7 +289,7 @@
 
   function showControls() {
     const custom = example.value === 'custom';
-    $('.intro p').textContent = custom
+    $('.intro p').textContent = custom || session.edited
       ? 'Use # headings and links to one document. File paths are ignored.'
       : introduction;
     $('.select label').textContent = custom ? 'Input' : 'Example';
@@ -271,34 +298,84 @@
   }
 
   function load(name) {
+    if (session) session.selected = selected;
+    if (!sessions.has(name)) {
+      const [before, after, links, earlier = null] = examples[name];
+      sessions.set(name, {before, after, links: new InkAnchor.LinksDraft(links), earlier, selected: 0});
+    }
+    session = sessions.get(name);
+    $('#prior').hidden = session.earlier === null;
+    $('#earlier').value = session.earlier || '';
     example.value = name;
     showControls();
     $('#file-error').textContent = '';
-    const values = name === 'custom' ? drafts : examples[name];
-    fields.forEach((field, index) => {
-      inputs[field].value = values[index];
+    fields.forEach(field => {
+      inputs[field].value = field === 'links' ? session.links.text : session[field];
       inputs[field].scrollTop = inputs[field].scrollLeft = 0;
     });
-    selected = 0;
+    selected = session.selected;
     compare();
+    if (finding) editors.links.reveal(finding.line);
   }
 
-  function edited(field) {
+  function edited(field, fromFile = false) {
     $('#file-error').textContent = '';
-    example.value = 'custom';
-    drafts = fields.map(field => inputs[field].value);
+    session.edited = true;
+    if (field === 'links') {
+      session.editedLinks = true;
+      session.links = fromFile ? new InkAnchor.LinksDraft(inputs.links.value) : session.links.edit(inputs.links.value);
+    } else {
+      session[field] = inputs[field].value;
+    }
     showControls();
     compare();
     if (field === 'links') atCursor();
   }
 
   for (const field of fields) inputs[field].addEventListener('input', () => edited(field));
+  $('#earlier').oninput = event => {
+    session.earlier = event.target.value;
+    compare();
+  };
   example.addEventListener('change', () => load(example.value));
   $('#custom').onclick = () => {
     load('custom');
     inputs.before.focus();
   };
   $('#reset').onclick = () => load('insert');
+
+  function changeLink() {
+    try {
+      if (!finding || inputs.links.value !== session.links.text ||
+          inputs.before.value !== session.before || inputs.after.value !== session.after ||
+          (session.earlier !== null && $('#earlier').value !== session.earlier)) {
+        throw new Error('The editor changed. Review the latest text first.');
+      }
+      const updated = session.links.change(session.before, session.after, selected, finding, session.earlier);
+      const undoing = !!finding.fix;
+      const source = inputs.links;
+      const top = source.scrollTop;
+      source.value = updated.text;
+      source.scrollTop = top;
+      session.links = updated;
+      compare();
+      editors.links.reveal(finding.line);
+      if (finding.after) editors.after.reveal(finding.after.line);
+      const followup = undoing ? $('#apply') : $('#undo');
+      (followup.hidden ? $('#review') : followup).focus({preventScroll: true});
+    } catch (error) {
+      $('#change-error').textContent = error.message;
+    }
+  }
+
+  $('#apply').onclick = $('#undo').onclick = changeLink;
+  $('#save').onclick = () => {
+    const download = document.createElement('a');
+    download.href = URL.createObjectURL(new Blob([inputs.links.value], {type: 'text/markdown;charset=utf-8'}));
+    download.download = 'inkdiff-links.md';
+    download.click();
+    setTimeout(() => URL.revokeObjectURL(download.href), 5000);
+  };
 
   for (const button of document.querySelectorAll('.file')) {
     button.onclick = () => {
@@ -308,18 +385,23 @@
       input.onchange = async () => {
         const file = input.files[0];
         if (!file) return;
+        const target = session;
+        const field = button.dataset.input;
+        const prior = inputs[field].value;
         try {
           const message = 'Choose a text file with up to 100,000 characters.';
           if (file.size > 400000) throw new Error(message);
           const contents = new TextDecoder('utf-8', {fatal: true}).decode(await file.arrayBuffer());
           if (contents.length > 100000) throw new Error(message);
           if (contents.includes('\0')) throw new Error('Choose a UTF-8 text file.');
-          const field = button.dataset.input;
+          if (target !== session || inputs[field].value !== prior) {
+            throw new Error('The draft changed while reading the file. Open it again to replace the current text.');
+          }
           inputs[field].value = contents;
           inputs[field].scrollTop = inputs[field].scrollLeft = 0;
           inputs[field].setSelectionRange(0, 0);
           if (field === 'links') selected = 0;
-          edited(field);
+          edited(field, true);
         } catch (error) {
           $('#file-error').textContent = error instanceof TypeError ? 'Choose a UTF-8 text file.' : error.message;
         }
@@ -337,6 +419,7 @@
       'After — ' + describe(after),
       replacement ? 'Suggested change — ' + replacement : labels[status][2]
     ];
+    if (status === 'review') lines.push('Candidate — ' + $('#diff').textContent);
     // Indent as a literal Markdown block when pasted into a review.
     return lines.map(line => '    ' + line).join('\n');
   }
@@ -359,7 +442,7 @@
       $('#copy-text').select();
     }
   }
-  $('#copy-link').onclick = event => copy(event.currentTarget, finding.replacement);
+  $('#copy-link').onclick = event => copy(event.currentTarget, finding.replacement || finding.text);
   $('#copy-review').onclick = event => copy(event.currentTarget, reviewText());
   load('insert');
 })();

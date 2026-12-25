@@ -66,6 +66,9 @@ h1 { font: 670 clamp(32px, 3.4vw, 42px)/1.14 "Inter Display", Inter, sans-serif;
 .editor + .editor { border-left: 1px solid var(--line); }
 .source { border-top: 1px solid var(--line); flex: 1 0 140px; }
 .source.multiple { flex-basis: 190px; }
+#prior { border-top: 1px solid var(--line); }
+#earlier { display: block; width: 100%; padding: 12px 18px; font: 14px/22px var(--code); resize: vertical; min-height: 54px; }
+#earlier:focus-visible { outline-offset: -3px; }
 .bar, .review-header { display: flex; justify-content: space-between; height: 56px; padding: 0 18px; border-bottom: 1px solid var(--line); }
 .bar { font-size: 15px; background: #fcfcff; }
 .bar label { font-weight: 630; gap: 9px; }
@@ -124,13 +127,13 @@ h1 { font: 670 clamp(32px, 3.4vw, 42px)/1.14 "Inter Display", Inter, sans-serif;
 .row.now { background: #fff0e3; box-shadow: inset 3px 0 #e78b46; }
 .row.now i, .row.now b { color: #ab550d; }
 .row.new { background: #e5f8f1; box-shadow: inset 3px 0 #169774; }
-.row.new i, .row.new b { color: #05765a; }
+.row.new i, .row.new b, .row.new strong { color: #05765a; }
 .row.old b { color: #5543d3; }
 .row.focused { background: #f6f5ff; }
 #file-error:not(:empty) { padding: 12px 18px; color: #982911; font-size: 14px; border-top: 1px solid var(--line); }
 
 #review { background: #1c1d33; color: white; padding: 0 25px 24px; --dim: #b8bbd0; --rule: #ffffff23; --mark: #ffc185; }
-#review[data-state="unchanged"], #review[data-state="fixed"] { --mark: #81e6c5; }
+#review[data-state="unchanged"], #review[data-state="fixed"], #review[data-state="verified"] { --mark: #81e6c5; }
 #review[data-state="missing"], #review[data-state="existing"] { --mark: #ffa7ae; }
 .review-header { padding: 0; height: 57px; border-color: var(--rule); }
 #review h2 { font-size: 17px; letter-spacing: -.025em; font-weight: 610; }
@@ -155,7 +158,8 @@ h1 { font: 670 clamp(32px, 3.4vw, 42px)/1.14 "Inter Display", Inter, sans-serif;
 .stop.old::before { content: ""; width: 1px; background: #ffffff47; position: absolute; inset: 12px auto -9px 6px; }
 .stop::after { content: ""; position: absolute; left: 1px; top: 5px; width: 7px; height: 7px; border-radius: 50%; border: 2px solid #b7aaff; background: #1c1d33; box-shadow: 0 0 0 4px #1c1d33; }
 .stop.now::after { border-color: var(--mark); background: var(--mark); }
-.stop-label { display: flex; gap: 12px; font-size: 13px; font-weight: 500; color: var(--dim); }
+.stop-label { display: flex; gap: 10px; font-size: 13px; font-weight: 500; color: var(--dim); }
+.stop-label code { max-height: 3rem; overflow: auto; }
 .line { padding: 0 6px; background: #ffffff10; color: #ced0e4; font: 12px/21px var(--code); border-radius: 5px; }
 .line:hover { color: white; background: #ffffff25; }
 .path { margin-top: 3px; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; font-size: 18px; font-weight: 560; letter-spacing: -.02em; }
@@ -169,8 +173,16 @@ h1 { font: 670 clamp(32px, 3.4vw, 42px)/1.14 "Inter Display", Inter, sans-serif;
 .actions { display: flex; gap: 10px; margin-top: 20px; }
 .actions button, #begin { flex: 1; color: white; border: 1px solid #ffffff40; padding: 10px; font-size: 14px; }
 .actions button:hover, #begin:hover { background: #ffffff16; }
-#copy-link { background: #6654e9; border-color: #8d7ffa; }
-#copy-link:hover { background: #604de3; }
+#apply { background: #6654e9; border-color: #8d7ffa; }
+#apply:hover { background: #604de3; }
+#copy-link { color: white; gap: 5px; font-size: 13px; margin-left: auto; padding: 5px 0 5px 7px; }
+#copy-link svg, #save svg { width: 15px; height: 15px; }
+#copy-link:hover { color: #bcb3ff; }
+#export { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--rule); margin-top: 16px; padding-top: 14px; }
+#progress { color: #d2d4e6; font-size: 13px; }
+#save { background: #b9f3df; color: #133d31; padding: 8px 12px; font-size: 14px; white-space: nowrap; }
+#save:hover { background: #92e9cb; }
+#change-error:not(:empty) { color: #ffc185; margin-top: 12px; font-size: 14px; }
 .actions svg { width: 16px; height: 16px; }
 #manual textarea { width: 100%; height: 84px; padding: 10px; background: #ffffff12; font-size: 14px; }
 #manual label, #skipped:not(:empty) { margin-top: 14px; font-size: 13px; color: var(--dim); }
@@ -189,7 +201,7 @@ h1 { font: 670 clamp(32px, 3.4vw, 42px)/1.14 "Inter Display", Inter, sans-serif;
 .guide a { color: var(--violet); }
 #reports { padding: 32px 0 36px; }
 #reports h2 { font-size: 20px; font-weight: 630; margin-bottom: 14px; letter-spacing: -.025em; }
-.reports { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.reports { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
 .reports a { background: white; padding: 17px; border: 1px solid var(--line); border-radius: 11px; font-size: 14px; gap: 11px; }
 .reports svg:first-child { color: var(--violet); }
 .reports svg:last-child { margin-left: auto; color: #82869c; width: 15px; height: 15px; }
@@ -205,6 +217,7 @@ footer code { margin-left: 6px; color: var(--ink); }
   .row b { padding-right: 12px; }
   #review { padding-inline: 19px; }
   .select label { display: none; }
+  .reports { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 900px) {
   .wrap { width: min(94%, 750px); }

@@ -104,3 +104,101 @@ test('reject oversized inputs without partial results', () => {
   const bad = '[label](' + ' '.repeat(90000) + ')';
   assert.equal(compare(large, large, bad).results.length, 0);
 });
+
+const {LinksDraft} = require('../anchor.js');
+function change(draft, index = 0) {
+  const row = draft.compare(before, after).results[index];
+  return draft.change(before, after, index, row);
+}
+
+test('verify using the original ID even when the replacement already existed', () => {
+  const draft = new LinksDraft('[Linux](guide.md#setup)');
+  const applied = change(draft);
+  assert.equal(draft.text, '[Linux](guide.md#setup)');
+  assert.equal(applied.text, '[Linux](guide.md#setup-1)');
+  const row = applied.compare(before, after).results[0];
+  assert.equal(row.status, 'verified');
+  assert.deepEqual(row.after.path, ['Linux', 'Setup']);
+  assert.deepEqual(row.before.path, row.after.path);
+  assert.equal(row.replacement, null);
+  assert.equal(change(applied).text, draft.text);
+});
+
+test('apply and undo only the selected occurrence, including identical links on one line', () => {
+  const item = '[#setup](<guide.md?try=1#setup> "Try setup")';
+  const updated = item.replace('?try=1#setup', '?try=1#setup-1');
+  const draft = new LinksDraft('Use 🦇 ' + item + ' or ' + item + '\n' + link);
+  let result = change(draft, 1);
+  assert.equal(result.text, 'Use 🦇 ' + item + ' or ' + updated + '\n' + link);
+  result = change(change(result, 2), 0);
+  assert.deepEqual(result.compare(before, after).results.map(row => row.status),
+    ['verified', 'verified', 'verified']);
+  assert.equal(change(change(change(result, 1), 0), 2).text, draft.text);
+});
+
+test('edits outside the link survive undo, edits inside revoke it, and stale clicks are refused', () => {
+  const draft = new LinksDraft('Intro\r\n' + link);
+  const preview = draft.compare(before, after).results[0];
+  const updated = change(draft);
+  const prepended = updated.edit('Added\n' + updated.text);
+  const appended = prepended.edit(prepended.text + ' in English.');
+  assert.equal(change(appended).text, 'Added\nIntro\n' + link + ' in English.');
+  const edited = appended.edit(appended.text.replace('#setup-2', '#macos'));
+  assert.equal(edited.fixes.size, 0);
+  assert.equal(edited.compare(before, after).results[0].status, 'unchanged');
+  assert.throws(() => edited.change(before, after, 0, preview), /changed/);
+  assert.throws(() => change(edited), /changed/);
+});
+
+test('never approve a lost or ambiguous heading after the target changes', () => {
+  const applied = change(new LinksDraft(link));
+  for (const changed of [before, after.replace('macOS', 'New'), after + '\n## macOS\n### Setup']) {
+    const row = applied.compare(before, changed).results[0];
+    assert.equal(row.status, 'stale');
+    assert.equal(row.suggested, null);
+    assert.equal(applied.change(before, changed, 0, row).text, link);
+  }
+  assert.equal(applied.compare(before, after + '\nBody text').results[0].status, 'verified');
+  const ambiguous = new LinksDraft(link);
+  const extra = after + '\n## macOS\n### Setup';
+  assert.throws(() => ambiguous.change(before, extra, 0, ambiguous.compare(before, extra).results[0]));
+});
+
+test('a fix exceeding the input limit leaves the original draft intact', () => {
+  const draft = new LinksDraft('a'.repeat(99993) + '\n#setup');
+  assert.throws(() => change(draft), /100,000/);
+  assert.equal(draft.fixes.size, 0);
+  assert.ok(draft.text.endsWith('\n#setup'));
+});
+
+test('edited prose pairs a unique unchanged token only, never an applicable correction', () => {
+  const changed = new LinksDraft('Read ' + link + ' before installing.');
+  const row = changed.compare(before, after, link).results[0];
+  assert.equal(row.status, 'review');
+  assert.equal(row.suggested.id, 'setup-2');
+  assert.equal(row.replacement, null);
+  assert.throws(() => changed.change(before, after, 0, row, link));
+  for (const prior of [link + '\n' + link, link.replace('macOS', 'Mac'), link.replace('md#', 'md?x#')]) {
+    assert.equal(changed.compare(before, after, prior).results[0].status, 'unmatched');
+  }
+  const repeated = new LinksDraft('See ' + link + ' and ' + link);
+  assert.deepEqual(repeated.compare(before, after, link).results.map(row => row.status), ['unmatched', 'unmatched']);
+  const fromCode = new LinksDraft(link).compare(before, after, '~~~\n' + link + '\n~~~');
+  assert.equal(fromCode.results[0].status, 'unmatched');
+});
+
+test('removing either of two indistinguishable link copies cannot transfer undo to the other one', () => {
+  const updated = link.replace('#setup-1', '#setup-2');
+  const draft = change(new LinksDraft(link + ' ' + updated));
+  assert.equal(draft.fixes.size, 1);
+  assert.equal(draft.edit(updated).fixes.size, 0);
+});
+
+test('one correction leaves its same-line neighbor eligible and earlier edits invalidate verification', () => {
+  const earlier = link + ' and [Linux](guide.md#setup)';
+  const draft = new LinksDraft('Intro\n' + earlier);
+  const rows = draft.compare(before, after, earlier).results;
+  const applied = draft.change(before, after, 0, rows[0], earlier);
+  assert.deepEqual(applied.compare(before, after, earlier).results.map(row => row.status), ['verified', 'retargeted']);
+  assert.deepEqual(applied.compare(before, after, 'See ' + earlier).results.map(row => row.status), ['stale', 'review']);
+});

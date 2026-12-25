@@ -3,10 +3,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {resolve} = require('node:path');
+const {readFile} = require('node:fs/promises');
 const {pathToFileURL} = require('node:url');
 const {chromium} = require('playwright-core');
 
-const url = pathToFileURL(resolve(__dirname, '..', 'index.html')).href;
+// Set INKDIFF_SITE to the output of scripts/build_site.py to test the bundle.
+const url = pathToFileURL(resolve(process.env.INKDIFF_SITE || resolve(__dirname, '..'), 'index.html')).href;
 const errors = [];
 let browser;
 
@@ -28,7 +30,7 @@ async function open(t) {
   });
   page.on('pageerror', e => errors.push(e.message));
   page.on('request', req => {
-    if (!req.url().startsWith('file:')) errors.push(req.url());
+    if (!/^(?:file|blob):/.test(req.url())) errors.push(req.url());
   });
   // Never overwrite the developer's clipboard.
   await page.addInitScript(() => {
@@ -70,6 +72,8 @@ test('examples distinguish broken, ambiguous and stable links, and support link 
     await page.selectOption('#example', name);
     assert.equal(await page.textContent('#state'), label);
     assert.equal(await page.isVisible('#copy-link'), false);
+    assert.equal(await page.isVisible('#apply'), false);
+    assert.equal(await page.isVisible('#undo'), false);
   }
   await page.selectOption('#example', 'mixed');
   assert.ok(await page.locator('#links').evaluate(element => element.scrollHeight <= element.clientHeight));
@@ -117,6 +121,10 @@ test('edits and UTF-8 file inputs run locally, including inert HTML and skipped 
   await upload('links', Buffer.from('[Paris](guide.md?x=1#caf%C3%A9-1)'));
   await page.waitForSelector('#diff');
   assert.equal(await page.textContent('#diff'), 'guide.md?x=1#caf%C3%A9-2');
+  await page.click('#apply');
+  assert.equal(await page.textContent('#state'), 'Fix verified');
+  assert.equal(await page.inputValue('#links'), '[Paris](guide.md?x=1#caf%C3%A9-2)');
+  await page.click('#undo');
   await upload('before', Buffer.from([0xff]));
   await page.waitForSelector('#file-error:has-text("UTF-8")');
   assert.equal(await page.inputValue('#before'), original);
@@ -141,6 +149,12 @@ test('all editors stay visible and fit the viewport on mobile, tablet and deskto
     await page.setViewportSize({width, height: 850});
     for (const example of ['insert', 'mixed', 'custom']) {
       await page.selectOption('#example', example);
+      if (example === 'insert') {
+        await page.click('#apply');
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        assert.ok(await page.isVisible('#save'));
+        await page.click('#undo');
+      }
       const layout = await page.evaluate(() => {
         const links = document.querySelector('#links').getBoundingClientRect();
         const bounds = document.querySelector('.editors').getBoundingClientRect();
@@ -152,4 +166,87 @@ test('all editors stay visible and fit the viewport on mobile, tablet and deskto
       assert.deepEqual(layout, {width, inputFits: true}, width + ' ' + example);
     }
   }
+});
+
+test('apply, verify, export a complete draft and undo without affecting its neighbors', async t => {
+  const page = await open(t);
+  const source = 'Read [one](manual.md?x=1#setup) or [two](manual.md?x=1#setup)\n' +
+    'Keep [other](https://example.org) and # unrelated text.\n';
+  const expected = source.replace('[two](manual.md?x=1#setup)', '[two](manual.md?x=1#setup-1)');
+  await page.fill('#links', source);
+  await page.selectOption('#pick', '1');
+  await page.click('#apply');
+  assert.equal(await page.textContent('#state'), 'Fix verified');
+  assert.equal(await page.textContent('#was-id'), '#setup');
+  assert.equal(await page.textContent('#now-id'), '#setup-1');
+  assert.equal(await page.inputValue('#links'), expected);
+  assert.equal(await page.textContent('#diff'), '[two](manual.md?x=1#setup-1)');
+  await page.click('#copy-link');
+  assert.equal(await page.evaluate(() => window.copied), '[two](manual.md?x=1#setup-1)');
+  assert.equal(await page.isVisible('#apply'), false);
+  await page.click('#prev');
+  assert.equal(await page.textContent('#state'), 'Retargeted');
+  assert.equal(await page.isVisible('#undo'), false);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#save')]);
+  assert.equal(download.suggestedFilename(), 'inkdiff-links.md');
+  assert.equal(await readFile(await download.path(), 'utf8'), expected);
+  await page.click('#next');
+  await page.click('#undo');
+  assert.equal(await page.inputValue('#links'), source);
+});
+
+test('later edits trigger a fresh check and never let undo overwrite newer text', async t => {
+  const page = await open(t);
+  await page.click('#apply');
+  const applied = await page.inputValue('#links');
+  await page.fill('#after', await page.inputValue('#before'));
+  assert.equal(await page.textContent('#state'), 'Recheck fix');
+  assert.equal(await page.isVisible('#apply'), false);
+  assert.equal(await page.isVisible('#copy-link'), false);
+  await page.fill('#links', 'Edited prose — ' + applied);
+  await page.click('#undo');
+  assert.equal(await page.inputValue('#links'), 'Edited prose — [macOS setup](guide.md#setup-1)');
+  await page.selectOption('#example', 'mixed');
+  await page.click('#apply');
+  await page.fill('#links', '[modified](guide.md#linux)');
+  assert.equal(await page.isVisible('#undo'), false);
+  assert.equal(await page.textContent('#state'), 'Same destination');
+  await page.selectOption('#example', 'insert');
+  assert.equal(await page.inputValue('#links'), 'Edited prose — [macOS setup](guide.md#setup-1)');
+});
+
+test('all five report links work from the built offline site', {skip: !process.env.INKDIFF_SITE}, async t => {
+  const page = await open(t);
+  const reports = await page.locator('#reports a').evaluateAll(items => items.map(item => item.href));
+  assert.equal(reports.length, 5);
+  for (const report of reports) {
+    await page.goto(report);
+    assert.match(await page.title(), /Inkdiff/);
+    if (report.endsWith('edited-context.html')) {
+      assert.match(await page.textContent('body'), /Review only/);
+      assert.match(await page.textContent('body'), /surrounding text changed/);
+    }
+  }
+});
+
+test('edited prose shows a suggestion for review and requires an unchanged line to apply', async t => {
+  const page = await open(t);
+  await page.selectOption('#example', 'prose');
+  assert.equal(await page.textContent('#state'), 'Review only');
+  assert.equal(await page.textContent('#diff'), 'guide.md#setup-2');
+  assert.equal(await page.isVisible('#apply'), false);
+  assert.equal(await page.isVisible('#copy-link'), false);
+  await page.click('#copy-review');
+  assert.match(await page.evaluate(() => window.copied), /Review only.*\n[\s\S]*guide.md#setup-2/);
+  const source = await page.inputValue('#earlier');
+  await page.fill('#links', source);
+  await page.click('#apply');
+  assert.equal(await page.textContent('#state'), 'Fix verified');
+  await page.fill('#earlier', 'Changed. ' + source);
+  assert.equal(await page.textContent('#state'), 'Recheck fix');
+  await page.click('#undo');
+  assert.equal(await page.textContent('#state'), 'Review only');
+  await page.fill('#links', source + ' and ' + source);
+  assert.equal(await page.textContent('#state'), 'Needs review');
+  assert.equal(await page.isVisible('#apply'), false);
 });

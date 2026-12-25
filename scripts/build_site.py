@@ -1,4 +1,4 @@
-"""Prepare a static playground and four self-contained example reports."""
+"""Prepare a static playground and five self-contained example reports."""
 import argparse
 import base64
 import hashlib
@@ -76,6 +76,7 @@ def site(destination):
     for file, options in (
         ("links.html", {}),
         ("retargeted.html", dict(retargeted=True)),
+        ("edited-context.html", dict(edited_context=True)),
         ("git-review.html", dict(mode="--git", revisions=example_manual())),
     ):
         with TemporaryDirectory() as repo:

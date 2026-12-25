@@ -1,27 +1,41 @@
 # Inkdiff
 
-Find broken links in Markdown files nobody edited. Compare two Git commits or two drafts to see where *may* became *must not*, trace a moved paragraph or spot a changed URL behind an unchanged label.
+Catch Markdown links that still open but send readers to the wrong section. Inkdiff compares two Git commits or two drafts. It also finds broken links in untouched files, traces moved paragraphs and flags wording changes such as *may* becoming *must not*.
 
-**[Try the Markdown link inspector](https://charlielogic66.github.io/inkdiff/)** · [Inspect a Git report](https://charlielogic66.github.io/inkdiff/retargeted.html) · [How matching works](docs/retargeted.md) · [Validation](experiments/links/retarget.md)
+**[Try the Markdown link inspector](https://charlielogic66.github.io/inkdiff/)** · [Inspect a Git report](https://charlielogic66.github.io/inkdiff/retargeted.html) · [How matching works](docs/retargeted.md) · [Validation](experiments/links/prose.md)
 
-## A link can work and still send readers to the wrong page section
+## Try a fix in your browser
 
-A guide has two **Setup** headings. A link to `#setup-1` opens the macOS instructions. Add Windows at the top and the same link opens the Linux section. The inspector highlights both destinations and suggests `#setup-2`. Try changing the link in the editor to check the fix.
+A guide has two **Setup** headings. A link to `#setup-1` opens the macOS instructions. Add Windows at the top and the same link opens the Linux section.
+
+1. Open the [inspector](https://charlielogic66.github.io/inkdiff/) and choose **Apply & verify**. The selected link changes to `guide.md#setup-2`.
+2. Check **Fix verified**. The old link in **Before** and the corrected link in **After** both lead to **macOS / Setup**.
+3. Choose **Undo fix** to restore that occurrence, or **Export .md** to download the complete **Incoming links** draft. The download includes unresolved links and surrounding text.
 
 [![The same fragment moved from macOS to Linux and the original section is now at setup-2](docs/playground.png)](https://charlielogic66.github.io/inkdiff/)
 
-Paste two Markdown drafts and their incoming links or open local files. The browser compares headings without uploading your drafts. For repository paths, reference links and patch output, use the CLI in a local checkout and review the proposed edits before applying them.
+Paste two versions of one Markdown document and the links pointing to it, or open local UTF-8 files. Use simple `#` headings, inline links or one local fragment per line. The browser checks every fragment against those two drafts and ignores file paths. Ambiguous heading paths get no fix. Editing a corrected link yourself clears its undo record. Files stay in your browser, and downloads use UTF-8 with LF line endings.
+
+Choose **Edited prose** to compare two versions of the referring page as well. Try removing the new words around the link. Once the incoming line matches the earlier one, **Review only** changes to **Retargeted** and you can test the fix.
+
+## Review links in Git
+
+The CLI checks repository paths and reference links. Try both cases below from the project directory. The first emits a patch for the unchanged link. In the [edited prose report](https://charlielogic66.github.io/inkdiff/edited-context.html), the writer also changed the text around the link. Inkdiff 0.5 can follow a unique, unchanged inline Markdown link through that edit. It marks the suggestion **Review only** and leaves the line out of the patch.
 
 ```sh
-python3 scripts/demo_links.py --retargeted -f text
 python3 scripts/demo_links.py --retargeted -f patch
+python3 scripts/demo_links.py --edited-context -f text
 ```
 
-Run `python3 scripts/build_site.py dist/site` with a new destination to rebuild a single-file playground and all four offline reports. This needs Python and Git. The fictional commit pairs live only in temporary directories.
+In a [controlled replay](experiments/links/prose.md) of 72 links from MkDocs, uv and mdBook, 0.5 flagged **66 of 72** displaced links after a sentence was added around each one. Version 0.4 flagged none. The six missed links each occurred twice in the referring file. All 66 suggestions led to the intended heading and required manual review. The [earlier study](experiments/links/retarget.md) found no naturally occurring cases in six release comparisons, so these results describe the selected edits.
 
-**[v0.4.0](https://github.com/charlielogic66/inkdiff/releases/tag/v0.4.0)** · [Retargeted links](https://github.com/charlielogic66/inkdiff/releases/download/v0.4.0/retargeted.html) · [Link review](https://github.com/charlielogic66/inkdiff/releases/download/v0.4.0/links.html) · [Git review](https://github.com/charlielogic66/inkdiff/releases/download/v0.4.0/git-review.html) · [Single-document review](https://github.com/charlielogic66/inkdiff/releases/download/v0.4.0/inkdiff.html) · [Python wheel](https://github.com/charlielogic66/inkdiff/releases/download/v0.4.0/inkdiff-0.4.0-py3-none-any.whl)
+## Downloads
 
-Download any of the four HTML reports and open it offline. In the link review, a field station renamed **Camera loans** to **Camera reservations**. Select `README.md:7`, then **Find this target** to see both pages that still point to the old heading. The [walkthrough](docs/link-review.md) shows how to trace all six new failures.
+**[v0.5.0](https://github.com/charlielogic66/inkdiff/releases/tag/v0.5.0)** · [Python wheel](https://github.com/charlielogic66/inkdiff/releases/download/v0.5.0/inkdiff-0.5.0-py3-none-any.whl) · [Retargeted links](https://github.com/charlielogic66/inkdiff/releases/download/v0.5.0/retargeted.html) · [Edited prose](https://github.com/charlielogic66/inkdiff/releases/download/v0.5.0/edited-context.html) · [Link review](https://github.com/charlielogic66/inkdiff/releases/download/v0.5.0/links.html) · [Git review](https://github.com/charlielogic66/inkdiff/releases/download/v0.5.0/git-review.html) · [Single-document review](https://github.com/charlielogic66/inkdiff/releases/download/v0.5.0/inkdiff.html)
+
+To use the inspector offline, [download the playground and all five reports](https://github.com/charlielogic66/inkdiff/releases/download/v0.5.0/inkdiff-playground.zip), unzip them together and open `index.html`. You can also open each report independently.
+
+In the link review, a field station renamed **Camera loans** to **Camera reservations**. Select `README.md:7`, then **Find this target** to see both pages that still point to the old heading. The [walkthrough](docs/link-review.md) shows how to trace all six new failures.
 
 ![The offline link review shows the missing camera-loans heading and the source line that still links to it](docs/links.png)
 
@@ -46,6 +60,8 @@ base=$(git merge-base main HEAD) && \
 ```
 
 `--check` and `--fail-on broken-links` are equivalent in this mode. Use `--exclude-source tests` if test fixtures contain deliberately broken links. Inkdiff still checks links **to** those files. See the [link matching rules and JSON format](docs/links.md) for supported syntax, source filters and exit codes.
+
+To gate on both groups, replace `--check` with `--fail-on broken-links --fail-on retargeted-links`. This also selects review-only findings. Use `-f patch` to inspect eligible edits separately. The [patch guide](docs/retargeted.md#review-a-branch) explains which links qualify and how to verify a patch before applying it.
 
 ### Which warnings need a fix?
 
@@ -115,13 +131,15 @@ python -m pip install .
 inkdiff --help
 ```
 
-If you downloaded the v0.4.0 wheel, use `python -m pip install ./inkdiff-0.4.0-py3-none-any.whl` in the virtual environment from the directory containing the file.
+If you downloaded the v0.5.0 wheel, use `python -m pip install ./inkdiff-0.5.0-py3-none-any.whl` in the virtual environment from the directory containing the file.
 
 ## Use it in a review
 
 | Task | Command |
 | --- | --- |
 | Check newly broken local links | `inkdiff --links HEAD^ HEAD --check` |
+| Check broken and retargeted links | `inkdiff --links HEAD^ HEAD --fail-on broken-links --fail-on retargeted-links` |
+| Preview eligible anchor changes | `inkdiff --links HEAD^ HEAD -f patch` |
 | Inventory current local link failures | `inkdiff --links HEAD HEAD` |
 | Summarize Markdown changes in a commit | `inkdiff --git HEAD^ HEAD --summary` |
 | Scan the affected sections | `inkdiff old.md new.md --summary` |
@@ -187,3 +205,11 @@ python3 -m unittest discover -v
 ```
 
 The suite exercises the parser, matching, value extraction, HTML escaping and content policy, terminal rendering, and the command as a subprocess. Git integration tests cover unchanged sources, heading renames, deleted images, repeated failures and source exclusions. They create isolated temporary repositories and are skipped when Git is unavailable.
+
+Rebuild the single-file playground and all five reports in a new directory with Python and Git. The example commits live in temporary repositories. The optional web tests use Node.js. Browser tests also need `playwright-core` and Chromium. Set `CHROME_PATH` to use an existing browser executable.
+
+```sh
+python3 scripts/build_site.py dist/site
+node --test web/tests/anchor.cjs
+INKDIFF_SITE=dist/site node --test web/tests/browser.cjs
+```
