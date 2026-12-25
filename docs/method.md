@@ -55,7 +55,7 @@ The separate [repository link audit](links.md) reads both complete Git trees. It
 - **0.4.0** added detection of repeated headings that take another section's anchor. The source path, use line text and parsed destination had to match. Inkdiff suggested a replacement only when it could identify the original heading path uniquely.
 - **0.5.0** adds a second way to recognize an unchanged link. If the prose around an inline link changes, Inkdiff compares the exact Markdown from the opening bracket through the closing parenthesis. The whole link must occur once in each version of that file. These findings are [for manual review](retargeted.md#when-the-surrounding-text-changes). The text, HTML and JSON reports distinguish them from changes eligible for a patch.
 
-The [controlled comparisons](../experiments/links/retarget.md) show how the rule behaves with edited source lines, unchanged sources and ambiguous headings.
+The [original study](../experiments/links/retarget.md) tested unchanged sources and ambiguous headings. The [0.5 comparison](../experiments/links/prose.md) tested edits around each link and checked which suggestions entered the patches.
 
 ## Limits
 

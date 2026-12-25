@@ -61,7 +61,9 @@ python3 scripts/demo_links.py --edited-context -f json
 python3 scripts/demo_links.py --edited-context -f patch
 ```
 
-The first command shows one review-only finding and proposes `guide.md#setup-2`. The second reports `source_match` as `unique-inline`. The third writes zero patch bytes and explains the skip on standard error. Compare the [controlled results](../experiments/links/retarget.md) for repeated and unique links.
+The first command shows one review-only finding and proposes `guide.md#setup-2`. The second reports `source_match` as `unique-inline`. The third writes zero patch bytes and explains the skip on standard error.
+
+In a [controlled comparison](../experiments/links/prose.md), 0.5 recognized 66 of 72 displaced links after a sentence was added to each referring line. All 66 suggestions pointed to the expected section and stayed out of the patch. The other six links each appeared twice in their source file. These were deliberately edited examples, so the counts do not measure accuracy on typical branches.
 
 ## Review a branch
 

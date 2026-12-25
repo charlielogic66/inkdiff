@@ -56,7 +56,7 @@ The match key consists of the source path, link or image kind, resolved target p
 
 Repeated matches pair in document order. Adding a duplicate can make the last occurrence look new. Inkdiff follows [Git's source rename detection](git.md#understand-the-file-list) and adjusts self-links to a renamed source. A change to the directory of a relative link can change its resolved target. A heavy rewrite may prevent Git from pairing the old and new source paths.
 
-The separate `retargeted` group contains links that resolved successfully in both trees. These have stricter [matching rules](retargeted.md#when-inkdiff-suggests-a-fix). Each reported line points to the use in the head commit. In 0.5, a unique unchanged inline link surrounded by edited prose can produce a **Review only** finding. The `retargeted-links` gate includes these findings. Patch output excludes them.
+The separate `retargeted` group contains links that resolved successfully in both trees. These have stricter [matching rules](retargeted.md#when-inkdiff-suggests-a-fix). Each reported line points to the use in the head commit. In 0.5, a unique unchanged inline link surrounded by edited prose can produce a **Review only** finding. The `retargeted-links` gate includes these findings. Patch output excludes them. See the [prose edit study](../experiments/links/prose.md) for examples and limitations.
 
 ## What the checker can resolve
 
