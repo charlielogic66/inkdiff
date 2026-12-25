@@ -2,9 +2,26 @@
 
 Find broken links in Markdown files nobody edited. Compare two Git commits or two drafts to see where *may* became *must not*, trace a moved paragraph or spot a changed URL behind an unchanged label.
 
-**[v0.3.0](https://github.com/charlielogic66/inkdiff/releases/tag/v0.3.0)** · [Link review](https://github.com/charlielogic66/inkdiff/releases/download/v0.3.0/links.html) · [Git review](https://github.com/charlielogic66/inkdiff/releases/download/v0.3.0/git-review.html) · [Single-document review](https://github.com/charlielogic66/inkdiff/releases/download/v0.3.0/inkdiff.html) · [Python wheel](https://github.com/charlielogic66/inkdiff/releases/download/v0.3.0/inkdiff-0.3.0-py3-none-any.whl)
+**[Try the Markdown link inspector](https://charlielogic66.github.io/inkdiff/)** · [Inspect a Git report](https://charlielogic66.github.io/inkdiff/retargeted.html) · [How matching works](docs/retargeted.md) · [Validation](experiments/links/retarget.md)
 
-Download any of the three HTML reports and open it offline. In the link review, a field station renamed **Camera loans** to **Camera reservations**. Select `README.md:7`, then **Find this target** to see both pages that still point to the old heading. The [walkthrough](docs/link-review.md) shows how to trace all six new failures.
+## A link can work and still send readers to the wrong page section
+
+A guide has two **Setup** headings. A link to `#setup-1` opens the macOS instructions. Add Windows at the top and the same link opens the Linux section. The inspector highlights both destinations and suggests `#setup-2`. Try changing the link in the editor to check the fix.
+
+[![The same fragment moved from macOS to Linux and the original section is now at setup-2](docs/playground.png)](https://charlielogic66.github.io/inkdiff/)
+
+Paste two Markdown drafts and their incoming links or open local files. The browser compares headings without uploading your drafts. For repository paths, reference links and patch output, use the CLI in a local checkout and review the proposed edits before applying them.
+
+```sh
+python3 scripts/demo_links.py --retargeted -f text
+python3 scripts/demo_links.py --retargeted -f patch
+```
+
+Run `python3 scripts/build_site.py dist/site` with a new destination to rebuild the static playground and all four offline reports. This needs Python and Git. The fictional commit pairs live only in temporary directories.
+
+**[v0.4.0](https://github.com/charlielogic66/inkdiff/releases/tag/v0.4.0)** · [Retargeted links](https://github.com/charlielogic66/inkdiff/releases/download/v0.4.0/retargeted.html) · [Link review](https://github.com/charlielogic66/inkdiff/releases/download/v0.4.0/links.html) · [Git review](https://github.com/charlielogic66/inkdiff/releases/download/v0.4.0/git-review.html) · [Single-document review](https://github.com/charlielogic66/inkdiff/releases/download/v0.4.0/inkdiff.html) · [Python wheel](https://github.com/charlielogic66/inkdiff/releases/download/v0.4.0/inkdiff-0.4.0-py3-none-any.whl)
+
+Download any of the four HTML reports and open it offline. In the link review, a field station renamed **Camera loans** to **Camera reservations**. Select `README.md:7`, then **Find this target** to see both pages that still point to the old heading. The [walkthrough](docs/link-review.md) shows how to trace all six new failures.
 
 ![The offline link review shows the missing camera-loans heading and the source line that still links to it](docs/links.png)
 
@@ -98,7 +115,7 @@ python -m pip install .
 inkdiff --help
 ```
 
-If you downloaded the v0.3.0 wheel, use `python -m pip install ./inkdiff-0.3.0-py3-none-any.whl` in the virtual environment from the directory containing the file.
+If you downloaded the v0.4.0 wheel, use `python -m pip install ./inkdiff-0.4.0-py3-none-any.whl` in the virtual environment from the directory containing the file.
 
 ## Use it in a review
 
@@ -113,7 +130,7 @@ If you downloaded the v0.3.0 wheel, use `python -m pip install ./inkdiff-0.3.0-p
 | Export structured findings | `inkdiff old.md new.md -f json -o review.json` |
 | Return a status for editorial changes | `inkdiff old.md new.md --check` |
 
-The default format is `text`. Use `-f` or `--format` to choose `text`, `json`, or `html`. Output goes to standard output unless you pass `-o` or `--output`. **Since 0.2, output paths must be new.** Choose a fresh path for each run. Existing files, hard links and symlinks are protected. Text sent to a terminal uses color unless `--no-color` or the `NO_COLOR` environment variable is set. Use `--summary` with text only.
+The default format is `text`. Use `-f` or `--format` to choose `text`, `json` or `html`. Link checks also support `patch` for suggested anchor changes. Output goes to standard output unless you pass `-o` or `--output`. **Since 0.2, output paths must be new.** Choose a fresh path for each run. Existing files, hard links and symlinks are protected. Text sent to a terminal uses color unless `--no-color` or the `NO_COLOR` environment variable is set. Use `--summary` with text only.
 
 | Exit code | Meaning |
 | --- | --- |
