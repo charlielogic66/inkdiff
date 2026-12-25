@@ -21,9 +21,10 @@ The head commit contains 19 local links across seven Markdown files. Each broken
 | Filter | Example | Where to look |
 | --- | --- | --- |
 | New | 6 | The head commit has two missing anchors, three missing files and one path outside the repository. |
+| Retargeted | 0 | No surviving links switched sections in this example. [See a case where one did](retargeted.md). |
 | Pre-existing | 1 | The link to `station/warden.md` was already broken. The line number refers to the head commit. |
 | Fixed | 2 | The base commit lacked the species list and photo archive. In general, a finding can also disappear if someone removes the link. The viewer shows the original line in the base commit. |
-| All | 9 | All three groups together, including the two historical findings. |
+| All | 9 | All groups together, including the two historical findings. |
 
 The viewer starts with the first nonempty group. Status, reason and search filters work together. The totals stay fixed. The counter beside the arrows shows your position among matches.
 

@@ -11,6 +11,8 @@ from . import __version__, compare, compare_git, compare_links
 from .gitreview import TAGS
 from .terminal import printable, render_text
 
+_LINK_GATES = {"broken-links": "new", "retargeted-links": "retargeted"}
+
 
 def _read(path):
     try:
@@ -30,9 +32,11 @@ def _write(path, output):
 
 
 def _check(report, args):
-    if args.check or "broken-links" in (args.fail_on or ()):
+    if args.check:
         return report["changed"]
     stats = report["summary"]
+    if args.links:
+        return any(stats[_LINK_GATES[cue]] for cue in args.fail_on or ())
     return any(
         stats["files"] > stats["statuses"]["modified"]
         if tag == "paths" else stats["tags"].get(tag, 0) > 0
@@ -59,9 +63,9 @@ def main(argv=None):
     parser.add_argument(
         "-f",
         "--format",
-        choices=("text", "json", "html"),
+        choices=("text", "json", "html", "patch"),
         default="text",
-        help="report format (defaults to text)",
+        help="report format (default text). With --links, patch suggests inline anchor fixes",
     )
     parser.add_argument("-o", "--output", type=Path, help="write to a new file instead of stdout")
     parser.add_argument("--summary", action="store_true", help="short text report")
@@ -71,8 +75,8 @@ def main(argv=None):
         help="exit 1 for editorial or path changes, or for new breakage with --links",
     )
     checks.add_argument(
-        "--fail-on", action="append", choices=(*TAGS, "paths", "broken-links"),
-        help="exit 1 on any selected cue (repeatable). Use broken-links with --links only",
+        "--fail-on", action="append", choices=(*TAGS, "paths", *_LINK_GATES),
+        help="exit 1 on any selected cue (repeatable). With --links use broken-links or retargeted-links",
     )
     parser.add_argument("--no-color", action="store_true", help="disable terminal colors")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -83,11 +87,14 @@ def main(argv=None):
         parser.error("--repo requires --git or --links")
     if args.exclude_source and not args.links:
         parser.error("--exclude-source requires --links")
+    if args.format == "patch" and not args.links:
+        parser.error("--format patch requires --links")
     cues = set(args.fail_on or ())
-    if args.links and cues - {"broken-links"}:
-        parser.error("--links only accepts --fail-on broken-links")
-    if not args.links and "broken-links" in cues:
-        parser.error("--fail-on broken-links requires --links")
+    if args.links and cues - _LINK_GATES.keys():
+        parser.error("--links only accepts --fail-on broken-links or retargeted-links")
+    for gate in _LINK_GATES:
+        if not args.links and gate in cues:
+            parser.error(f"--fail-on {gate} requires --links")
     if not args.git and "paths" in cues:
         parser.error("--fail-on paths requires --git")
     try:
@@ -103,6 +110,13 @@ def main(argv=None):
             )
         if args.format == "json":
             output = json.dumps(report, ensure_ascii=False, indent=2)
+        elif args.format == "patch":
+            from .linkpatch import render_patch
+
+            output, skipped = render_patch(args.repo or Path.cwd(), report)
+            if skipped:
+                print(f"Inkdiff skipped {skipped} retargeted link(s). Review them with -f text.",
+                      file=sys.stderr)
         elif args.format == "html":
             if args.links:
                 from .links_view import render_links as render_html
@@ -128,14 +142,16 @@ def main(argv=None):
                 color=tty and not args.no_color and "NO_COLOR" not in os.environ,
                 width=shutil.get_terminal_size().columns if tty else 90,
             )
+        if args.format != "patch":
+            output += "\n"
         if args.output:
-            _write(args.output, output + "\n")
+            _write(args.output, output)
         elif not sys.stdout.isatty() and hasattr(sys.stdout, "buffer"):
             # Redirected reports always use UTF-8, including on legacy locales.
-            sys.stdout.buffer.write((output + "\n").encode("utf-8"))
+            sys.stdout.buffer.write(output.encode("utf-8"))
             sys.stdout.buffer.flush()
         else:
-            print(output)
+            print(output, end="")
     except BrokenPipeError:
         # A reader such as head may close the pipe during a large review.
         # Suppress a second exception when the interpreter flushes at exit.

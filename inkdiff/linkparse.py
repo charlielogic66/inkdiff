@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 from html import unescape
 import re
@@ -11,10 +12,22 @@ from .markdown import _FENCE, _ITEM, parse
 from .text import _code_spans, _destination_end
 
 
+@dataclass(frozen=True)
+class Heading:
+    path: tuple[str, ...]
+    line: int
+    stem: str
+
+
 @dataclass
 class Document:
     anchors: set[str]
     links: list[tuple[int, str, str]]
+    # Only unambiguous generated headings can establish section identity.
+    headings: dict[str, Heading]
+    link_lines: dict[int, str]
+    # Map occurrence index to the one-based column of a literal inline URL.
+    inline_columns: dict[int, int]
 
 
 _QUOTE = re.compile(r"^(?: {0,3}>[ \t]?)+")
@@ -41,9 +54,9 @@ def _expand(value):
     return _ESCAPE.sub(lambda m: m[1] or unescape(m[0]), value)
 
 
-def _prose(markdown):
+def _prose(lines):
     """Keep original line coordinates, including through unclosed fences."""
-    lines = markdown.removeprefix("\ufeff").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    lines = lines.copy()
     closer = None
     for i, line in enumerate(lines):
         line = _QUOTE.sub("", line)
@@ -201,7 +214,8 @@ def _slug(title, definitions):
 
 
 def read_document(markdown: str) -> Document:
-    text = _prose(markdown)
+    original = markdown.removeprefix("\ufeff").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    text = _prose(original)
     # Restrict matching backticks to their paragraph. Preserve the original
     # headings separately so code such as `--help` contributes to the slug.
     masked = "\n\n".join(_mask_code(p) for p in text.split("\n\n"))
@@ -215,23 +229,40 @@ def read_document(markdown: str) -> Document:
     masked = _LITERAL.sub(lambda m: "\n" * m[0].count("\n"), masked).split("\n")
     definitions = _definitions(masked)
     anchors, links = set(), []
+    link_lines, inline_columns = {}, {}
     for number, line in enumerate(masked, 1):
         if "[" in line or "<" in line:
             following = masked[number] if number < len(masked) else ""
-            for _, end, kind, destination in _links(line, definitions, anchors, following):
+            for start, end, kind, destination in _links(line, definitions, anchors, following):
+                raw = link_lines[number] = original[number - 1]
+                # The parser strips quotes, comments and inline examples. Only
+                # trust offsets if the line survived intact, including escapes.
+                if raw == line and line[start:end] == f"({destination})":
+                    inline_columns[len(links)] = start + 2
                 links.append((number, kind, destination))
                 if end > len(line):
                     masked[number] = following[end - len(line):]
 
     # Reserve generated anchor IDs independently of explicit custom anchors.
-    taken = {}
+    taken, generated = {}, {}
+    paths = [()]
     for heading in parse(headings)[1:]:
-        if explicit := _HEADING_ID.search(heading.title):
+        explicit = _HEADING_ID.search(heading.title)
+        title = heading.title[:explicit.start()] if explicit else heading.title
+        base = _slug(title, definitions)
+        paths.append(paths[heading.parent] + (base,))
+        if explicit:
             anchors.add(explicit[1])
             continue
-        slug = base = _slug(heading.title, definitions)
+        slug = base
         while slug in taken:
             taken[base] += 1
             slug = f"{base}-{taken[base]}"
         taken[slug] = 0
-    return Document(anchors.union(taken), links)
+        generated[slug] = (paths[-1], Heading(heading.path, heading.line, base))
+    # Count normalized paths so formatting alone cannot distinguish two
+    # otherwise identical branches. Explicit aliases may shadow any slug.
+    counts = Counter(paths)
+    unique = {slug: heading for slug, (path, heading) in generated.items()
+              if slug not in anchors and counts[path] == 1 and all(path)}
+    return Document(anchors.union(taken), links, unique, link_lines, inline_columns)

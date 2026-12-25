@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
 from dataclasses import dataclass, field
 from pathlib import Path
 import posixpath
 import re
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 from .gitreview import _blobs, _diff, _git, _resolve, _side
 from .linkparse import read_document
@@ -72,11 +72,15 @@ def _prefixes(paths):
     return result
 
 
+def _excluded(source, exclusions):
+    return any(source == path or source.startswith(path + "/") for path in exclusions)
+
+
 def _scan(tree, documents, exclusions):
     broken = []
     count = skipped = 0
     for source, oid in sorted(tree.documents.items()):
-        if any(source == path or source.startswith(path + "/") for path in exclusions):
+        if _excluded(source, exclusions):
             skipped += 1
             continue
         for line, kind, destination in documents[oid].links:
@@ -100,6 +104,73 @@ def _scan(tree, documents, exclusions):
             broken.append(dict(source=source, line=line, kind=kind, destination=destination,
                                target=target, fragment=fragment, reason=reason))
     return count, skipped, broken
+
+
+def _shifted_anchors(before, after):
+    """A generated ID survived, but its former heading now has a different ID."""
+    restored = {h.path: (slug, h) for slug, h in after.headings.items()}
+    for slug, old in before.headings.items():
+        current = after.headings.get(slug)
+        if not current or current.path == old.path or old.path not in restored:
+            continue
+        # A literal "Setup-1" can collide with the second "Setup". Never
+        # infer a duplicate-heading shift just from the numeric suffix.
+        if current.stem != old.stem or current.path[-1] != old.path[-1]:
+            continue
+        replacement, original = restored[old.path]
+        if original.stem != old.stem:
+            continue
+        yield slug, dict(
+            before=dict(path=list(old.path), line=old.line),
+            after=dict(path=list(current.path), line=current.line),
+            suggested_fragment=replacement, suggested_line=original.line,
+        )
+
+
+def _uses(doc):
+    return Counter((doc.link_lines[line], destination)
+                   for line, kind, destination in doc.links if kind == "link")
+
+
+def _retargeted(left, right, documents, exclusions):
+    shifts = {}
+    for target, oid in right.documents.items():
+        old_oid = left.documents.get(target)
+        if old_oid and old_oid != oid:
+            for slug, shift in _shifted_anchors(documents[old_oid], documents[oid]):
+                shifts[target, slug] = shift
+    if not shifts:
+        return []
+
+    rows = []
+    for source, oid in sorted(right.documents.items()):
+        if source not in left.documents or _excluded(source, exclusions):
+            continue
+        before, after = documents[left.documents[source]], documents[oid]
+        if before is not after:
+            old_uses, new_uses = _uses(before), _uses(after)
+        for index, (line, kind, destination) in enumerate(after.links):
+            if kind != "link" or "#" not in destination:
+                continue
+            local = _resolve_link(source, destination)
+            if not local:
+                continue
+            target, fragment, directory = local
+            shift = shifts.get((target, fragment))
+            if directory or not shift:
+                continue
+            # Keep an unchanged use even if it moved down the file. Skip
+            # intentional edits and repetitions that cannot be paired.
+            if before is not after:
+                key = after.link_lines[line], destination
+                if old_uses[key] != new_uses[key]:
+                    continue
+            suggested = destination.partition("#")[0] + "#" + quote(shift["suggested_fragment"])
+            rows.append(dict(source=source, line=line, kind=kind, destination=destination,
+                             target=target, fragment=fragment, reason="retargeted-anchor",
+                             confidence="high", suggested_destination=suggested,
+                             destination_column=after.inline_columns.get(index), **shift))
+    return rows
 
 
 def _classify(before, after, renames):
@@ -130,7 +201,7 @@ def _classify(before, after, renames):
 
 
 def compare_links(repo: str | Path, base: str, head: str, *, exclude_sources=()) -> dict:
-    """Audit both complete commits and separate newly broken links from old ones."""
+    """Audit broken local links and surviving links to displaced headings."""
     exclusions = _prefixes(exclude_sources)
     before, after = _resolve(repo, base), _resolve(repo, head)
     left = _tree(repo, before)
@@ -143,6 +214,7 @@ def compare_links(repo: str | Path, base: str, head: str, *, exclude_sources=())
     if old and current and left.documents.keys() - right.documents.keys():
         renames = {a: b for status, a, b, _, _ in _diff(repo, before, after) if status == "renamed"}
     groups = _classify(old, current, renames)
+    groups["retargeted"] = _retargeted(left, right, documents, exclusions)
     return {
         "kind": "links",
         "schema_version": 1,

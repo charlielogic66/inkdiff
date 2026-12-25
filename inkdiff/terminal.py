@@ -40,19 +40,29 @@ def render_links_text(report: dict, *, color=False, width=90, summary_only=False
         f"Markdown files  {totals['before_files']} → {totals['after_files']}  ·  "
         f"Links checked  {totals['before_links']} → {totals['after_links']}",
         f"Broken links  {totals['new']} new  ·  {totals['existing']} existing  ·  {totals['fixed']} fixed",
+        f"Retargeted links  {totals.get('retargeted', 0)}",
     ]
     if report["exclude_sources"]:
         paths = ", ".join(literal(path) for path in report["exclude_sources"])
         lines.append(f"Excluded sources  {totals['before_excluded']} → {totals['after_excluded']}  ·  {paths}")
     if not summary_only:
-        for group, label, style in (("new", "New", 31), ("existing", "Existing", 33),
+        for group, label, style in (("new", "New", 31), ("retargeted", "Retargeted", 35),
+                                    ("existing", "Existing", 33),
                                     ("fixed", "Fixed or removed · base revision", 32)):
-            if not report[group]:
+            if not report.get(group):
                 continue
             lines.extend(("", f"\033[1;{style}m{label}\033[0m" if color else label))
             for entry in report[group]:
                 lines.append(f"{literal(entry['source'])}:{entry['line']}  {entry['reason']}  "
                              f"{entry['kind']} → {literal(entry['destination'])}")
+                if group == "retargeted":
+                    old, new = entry["before"], entry["after"]
+                    lines.extend((
+                        f"    Base  {literal(path(old))}  ·  {location(old)}",
+                        f"    Head  {literal(path(new))}  ·  {location(new)}",
+                        f"    Suggested  {literal(entry['suggested_destination'])}"
+                        f"  ·  L{entry['suggested_line']}  ·  high confidence",
+                    ))
     return "\n".join(lines)
 
 

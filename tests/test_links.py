@@ -123,7 +123,7 @@ class LinkReview(GitFixture):
         self.assertEqual(report["exclude_sources"], ["tests", "skip.md"])
         self.assertEqual(report["summary"], dict(before_files=1, after_files=2,
                          before_excluded=2, after_excluded=3, before_links=2, after_links=3,
-                         new=2, existing=0, fixed=0))
+                         new=2, existing=0, fixed=0, retargeted=0))
         self.assertEqual([i["source"] for i in report["new"]], ["home.md", "tests-extra/note.md"])
         self.assertEqual(report["new"][0]["reason"], "missing-anchor")
         args = ("--exclude-source", "tests", "--exclude-source", "skip.md")
@@ -183,7 +183,7 @@ class LinkReview(GitFixture):
         self.assertTrue(report["changed"])
         self.assertEqual(report["summary"], dict(before_files=2, after_files=2,
                          before_excluded=0, after_excluded=0,
-                         before_links=2, after_links=2, new=2, existing=0, fixed=0))
+                         before_links=2, after_links=2, new=2, existing=0, fixed=0, retargeted=0))
         self.assertEqual(report["new"], [
             dict(source="guide/start.MDX", line=1, kind="link", destination="../api.md#setup",
                  target="api.md", fragment="setup", reason="missing-anchor"),

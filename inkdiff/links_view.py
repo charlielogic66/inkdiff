@@ -1,11 +1,14 @@
-"""Offline link review. Paths and destinations only appear as escaped text."""
+"""Offline link review. Paths, headings and URLs only appear as escaped text."""
 
 from .html import _page, _safe
 from .page import CSS
-from .terminal import counts
+from .terminal import counts, path
 
-_STATES = {"new": "New", "existing": "Pre-existing", "fixed": "Fixed"}
+_STATES = {"new": "New", "retargeted": "Retargeted", "existing": "Pre-existing", "fixed": "Fixed"}
 _REASONS = {
+    "retargeted-anchor": ("Retargeted anchor", "The link still opens, but a different section has "
+                          "its old anchor. If the original section is still intended, review the "
+                          "suggested destination before changing the link."),
     "missing-anchor": ("Missing anchor", "Check the heading in the target file. If it changed, "
                        "update the fragment after # or restore the original heading."),
     "missing-file": ("Missing file", "Check the spelling and case of the path. If the file moved, "
@@ -21,6 +24,7 @@ _STYLE = """
 border:1px solid transparent;border-radius:8px}
 .totals b{display:block;font:36px/1.2 var(--serif);color:var(--tone,var(--forest))}
 .new{--tone:#a43e29;--wash:#fae1d6}
+.retargeted{--tone:#64438a;--wash:#eee4fa}
 .existing{--tone:#835a18;--wash:#f7ebcc}
 .fixed{--tone:#1b694c;--wash:#d8eee0}
 .totals button:disabled{cursor:default}
@@ -83,7 +87,7 @@ font-size:14px;line-height:1.65;color:#40584d}
 .advice .kicker{display:block;margin-bottom:5px}
 #clear{color:var(--forest);padding:9px 0;text-decoration:underline}
 #none{grid-column:1/-1;text-align:center}
-@media(max-width:960px){
+@media(max-width:1050px){
   .hero{align-items:center;flex-direction:row}
   .totals button{min-width:68px;padding:8px 10px}
   .eyebrow{letter-spacing:1px;font-size:10px}
@@ -92,7 +96,7 @@ font-size:14px;line-height:1.65;color:#40584d}
   .index button{padding:14px 10px}
   dd{font-size:14px}
 }
-@media(max-width:760px){
+@media(max-width:840px){
   .hero{flex-direction:column;align-items:start;padding:22px 0 17px;gap:14px}
   .totals{width:100%;gap:3px}
   .totals button{min-width:0;flex:auto;padding:6px 4px;font-size:12px}
@@ -110,6 +114,10 @@ font-size:14px;line-height:1.65;color:#40584d}
   .route div{padding-left:25px}
   .route div:not(:last-child){padding-bottom:16px}
   .find{font-size:12px}
+}
+@media(max-width:420px){
+  .totals{flex-wrap:wrap}
+  .totals button{flex:1 0 29%}
 }
 @media(max-width:380px){
   .controls{display:grid;gap:8px}
@@ -210,11 +218,19 @@ def _finding(state, issue):
     source = _literal(issue["source"]) + ":" + str(int(issue["line"]))
     dest = _literal(issue["destination"])
     target = _literal(issue["target"])
-    if reason == "missing-anchor":
+    if reason in ("missing-anchor", "retargeted-anchor"):
         target += f'<mark>#{_literal(issue["fragment"])}</mark>'
     kind = "Image" if issue["kind"] == "image" else "Link"
     revision = "head"
     caption = "What to check"
+    details = ""
+    if state == "retargeted":
+        old, new = issue["before"], issue["after"]
+        details = f"""
+        <div><dt class="kicker">Base section · L{int(old["line"])}</dt><dd>{_literal(path(old))}</dd></div>
+        <div><dt class="kicker">Head section · L{int(new["line"])}</dt><dd>{_literal(path(new))}</dd></div>
+        <div><dt class="kicker">Suggested destination · L{int(issue["suggested_line"])} · High confidence</dt>
+          <dd>{_literal(issue["suggested_destination"])}</dd></div>"""
     if state == "fixed":
         revision = "base"
         caption = "No longer reported"
@@ -232,7 +248,7 @@ def _finding(state, issue):
         <div><dt class="kicker">Source in {revision}</dt><dd>{source}</dd></div>
         <div><dt class="kicker">{kind} destination</dt><dd>{dest}</dd></div>
         <div><dt><span class="kicker">Target from repo root</span>
-          <button class="find js-only">Find this target</button></dt><dd>{target}</dd></div>
+          <button class="find js-only">Find this target</button></dt><dd>{target}</dd></div>{details}
       </dl>
       <div class="advice"><strong class="kicker">{caption}</strong>{advice}</div>
     </article>"""
@@ -251,10 +267,10 @@ def render_links(report: dict) -> str:
     """Render every finding for reading without scripts, with optional drilldown."""
     stats = report["summary"]
     base, head = (_safe(report[key][:12]) for key in ("before_commit", "after_commit"))
-    records = [_finding(state, item) for state in _STATES for item in report[state]]
+    records = [_finding(state, item) for state in _STATES for item in report.get(state, ())]
     totals = "".join(
         f'<button class="{key}" data-filter="{key}" disabled>'
-        f'<b>{stats[key] if key != "all" else len(records)}</b>{label}</button>'
+        f'<b>{stats.get(key, 0) if key != "all" else len(records)}</b>{label}</button>'
         for key, label in {**_STATES, "all": "All"}.items()
     )
     body = f"""
@@ -274,8 +290,8 @@ def render_links(report: dict) -> str:
     <main class="review">
       <div class="tools js-only" id="tools">
         <div class="controls">
-          <input type="search" id="search" aria-label="Search sources and destinations"
-                 placeholder="Path or anchor…">
+          <input type="search" id="search" aria-label="Search sources, destinations and headings"
+                 placeholder="Path, anchor or heading…">
           <select id="reason" aria-label="Filter by reason"><option value="">All reasons</option>{options}</select>
         </div>
         <div class="pager">
@@ -295,4 +311,4 @@ def render_links(report: dict) -> str:
     else:
         body += '<main class="empty"><h2>No broken local links detected</h2></main>'
     return _page("Local link review", body, CSS + _STYLE, _SCRIPT, "Findings",
-                 footer="New and pre-existing findings show head lines. Fixed findings show base lines.")
+                 footer="Fixed findings show base source lines. All other source lines refer to the head.")

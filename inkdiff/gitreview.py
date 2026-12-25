@@ -87,7 +87,7 @@ def _changes(raw):
         yield status, before, after, a, b
 
 
-def _blobs(repo, names):
+def _blobs(repo, names, *, keep_bom=False):
     """Read distinct blobs in one subprocess, respecting the byte-count framing."""
     if not names:
         return {}
@@ -103,7 +103,7 @@ def _blobs(repo, names):
         if len(body) != size or stream.read(1) != b"\n":
             raise ValueError(f"Incomplete Git blob for {name!r}")
         try:
-            texts[oid] = body.decode("utf-8-sig")
+            texts[oid] = body.decode("utf-8" if keep_bom else "utf-8-sig")
         except UnicodeDecodeError as exc:
             raise ValueError(f"{name!r} is not UTF-8 (byte {exc.start})") from exc
     return texts
