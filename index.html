@@ -4,12 +4,287 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Compare two Markdown drafts in your browser. Catch links that still resolve but now land on a different heading, and copy a suggested fix.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-wLKPYQRfJp+D9qFMDolTxBw6+ofw1jNa5rwGlWxlxxY='; script-src 'sha256-xBSkZ4L0AG8mq7qE8Ua5J4xQRMdHwjSPG2DM+M0J6HM=' 'sha256-E7LGK+MFIBtaXM7pgnB8MBIKyWjZlyJb/Dy/dQ12mzs='; img-src data:; base-uri 'none'; form-action 'none'">
   <title>Inkdiff · Markdown link inspector</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='11' fill='%235949df'/%3E%3Cpath d='M12 10h9l-6 20H6zm13 0h9L19 30z' fill='white'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./playground.css">
-  <script defer src="./anchor.js"></script>
-  <script defer src="./playground.js"></script>
+  <style>:root {
+  --page: #f6f7fb;
+  --ink: #191a2c;
+  --muted: #5d6276;
+  --line: #dfe2ec;
+  --violet: #5645da;
+  --code: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --lift: 0 2px 4px #15183807, 0 6px 18px #15183804;
+  font: 16px/1.45 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--ink);
+  background: var(--page);
+}
+* { box-sizing: border-box; }
+body, h1, h2, h3, p { margin: 0; }
+button, select, textarea { font: inherit; color: inherit; border: none; background: none; }
+button, select, summary { cursor: pointer; }
+button, a { transition: background .15s, color .15s, border-color .15s; }
+button, a, label, footer span, .guide span, .status, .controls, .review-header, .stop-label, .actions, .bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+button, a, label { font-weight: 550; }
+button { justify-content: center; border-radius: 8px; padding: 0; }
+a { text-decoration: none; color: inherit; }
+a:hover, button:hover, summary:hover { color: var(--violet); }
+svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+code, textarea { font-family: var(--code); }
+[hidden], .symbols, #jump { display: none !important; }
+:focus-visible { outline: 3px solid #8173fc; outline-offset: 3px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.wrap { width: min(1180px, 92%); margin-inline: auto; }
+header { background: white; border-bottom: 1px solid var(--line); }
+nav { display: flex; gap: 30px; height: 70px; align-items: center; font-size: 14px; color: var(--muted); }
+.brand { color: var(--ink); font: 720 25px/1 "Inter Display", Inter, sans-serif; letter-spacing: -.045em; gap: 10px; margin-right: 18px; }
+.brand svg { color: var(--violet); width: 34px; height: 34px; stroke: none; }
+.active { color: var(--violet); align-self: stretch; box-shadow: inset 0 -3px; }
+.github { margin-left: auto; color: var(--ink); border: 1px solid var(--line); padding: 7px 13px; border-radius: 8px; }
+.github:hover { border-color: currentColor; }
+.github svg, footer a svg { width: 15px; height: 15px; }
+.intro, footer { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.intro { padding: 40px 0 28px; }
+h1 { font: 670 clamp(32px, 3.4vw, 42px)/1.14 "Inter Display", Inter, sans-serif; letter-spacing: -.037em; }
+.intro p { margin-top: 8px; color: var(--muted); }
+.controls { font-size: 14px; gap: 10px; flex: none; }
+.controls button, .select {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 0 15px;
+  background: white;
+  height: 42px;
+  box-shadow: 0 1px 2px #15183808;
+}
+.controls button { color: var(--violet); border-color: #d5d1f6; }
+.controls button:hover { background: #eeecff; }
+.controls svg { width: 16px; height: 16px; }
+.select { display: flex; position: relative; align-items: center; gap: 10px; }
+.select label { color: var(--muted); font-size: 13px; font-weight: 450; padding-right: 10px; border-right: 1px solid var(--line); }
+.select select { appearance: none; font-weight: 550; padding: 0 24px 0 0; height: 100%; }
+.select svg { position: absolute; right: 13px; pointer-events: none; }
+.select:hover { border-color: #b9bdd3; }
+.workspace { display: grid; grid-template-columns: minmax(0, 1.76fr) minmax(360px, 1fr); gap: 20px; }
+.editors, #review { border-radius: 16px; box-shadow: var(--lift); overflow: hidden; }
+.editors { display: flex; flex-direction: column; background: white; border: 1px solid var(--line); }
+.drafts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.editor + .editor { border-left: 1px solid var(--line); }
+.source { border-top: 1px solid var(--line); flex: 1 0 140px; }
+.source.multiple { flex-basis: 190px; }
+.bar, .review-header { display: flex; justify-content: space-between; height: 56px; padding: 0 18px; border-bottom: 1px solid var(--line); }
+.bar { font-size: 15px; background: #fcfcff; }
+.bar label { font-weight: 630; gap: 9px; }
+.bar label svg { color: #70738b; }
+.bar button { font-size: 13px; color: var(--muted); padding: 7px 8px; margin-right: -8px; gap: 6px; }
+.bar button:hover { background: #efedff; color: var(--violet); }
+.bar button svg { width: 15px; height: 15px; }
+.surface {
+  --gutter: 50px;
+  --pad: 16px;
+  --height: 25px;
+  position: relative;
+  height: calc(var(--height) * 11 + 2 * var(--pad));
+  overflow: hidden;
+  font: 14px/var(--height) var(--code);
+  font-variant-ligatures: none;
+}
+.source .surface { height: calc(100% - 56px); }
+.surface:focus-within { box-shadow: inset 0 0 0 2px #9085f5; }
+.surface textarea, .mirror { position: absolute; inset: 0; tab-size: 4; }
+.surface textarea {
+  outline: none;
+  resize: none;
+  width: 100%;
+  height: 100%;
+  padding: var(--pad) 12px var(--pad) var(--gutter);
+  font: inherit;
+  white-space: pre;
+  overflow-wrap: normal;
+  caret-color: #3122c3;
+  scrollbar-width: thin;
+  border-radius: 0;
+}
+.surface.ready textarea { color: transparent; }
+.surface textarea::selection { color: var(--ink); background: #cfcaff; }
+.surface textarea::placeholder { color: #6a7085; opacity: 1; font: 14px/var(--height) Inter, sans-serif; }
+.mirror { user-select: none; pointer-events: none; white-space: pre; padding-top: var(--pad); color: #575c72; }
+.row { display: flex; height: var(--height); }
+.row b { display: block; text-align: right; color: #898da4; font-size: 12px; font-weight: 400; width: var(--gutter); padding-right: 16px; flex: none; }
+.row div { overflow: hidden; flex: none; max-width: calc(100% - var(--gutter)); }
+.row span { display: inline-block; }
+.row em {
+  margin: 3px 18px 3px auto;
+  padding: 0 6px;
+  border-radius: 4px;
+  color: #63687e;
+  font: 12px/19px var(--code);
+  background: #777e990f;
+}
+.row.old em { color: #5042b9; background: #dcd7ff; }
+.row.now em { color: #934611; background: #ffdfbf; }
+.row.new em { color: #096247; background: #c7f0e2; }
+.heading { color: #1a1c34; }
+.heading i, .row strong { font-style: normal; font-weight: 600; color: var(--violet); }
+.row.old { background: #eeecff; box-shadow: inset 3px 0 #6754e0; }
+.row.now { background: #fff0e3; box-shadow: inset 3px 0 #e78b46; }
+.row.now i, .row.now b { color: #ab550d; }
+.row.new { background: #e5f8f1; box-shadow: inset 3px 0 #169774; }
+.row.new i, .row.new b { color: #05765a; }
+.row.old b { color: #5543d3; }
+.row.focused { background: #f6f5ff; }
+#file-error:not(:empty) { padding: 12px 18px; color: #982911; font-size: 14px; border-top: 1px solid var(--line); }
+
+#review { background: #1c1d33; color: white; padding: 0 25px 24px; --dim: #b8bbd0; --rule: #ffffff23; --mark: #ffc185; }
+#review[data-state="unchanged"], #review[data-state="fixed"] { --mark: #81e6c5; }
+#review[data-state="missing"], #review[data-state="existing"] { --mark: #ffa7ae; }
+.review-header { padding: 0; height: 57px; border-color: var(--rule); }
+#review h2 { font-size: 17px; letter-spacing: -.025em; font-weight: 610; }
+#single, .pager { font-size: 13px; color: var(--dim); }
+.pager { display: flex; align-items: center; gap: 4px; }
+.pager label { position: relative; border-radius: 4px; padding: 4px 6px; }
+.pager label:focus-within { outline: 2px solid; }
+.pager select { position: absolute; inset: 0; width: 100%; opacity: 0; color: #121323; }
+.pager button { width: 30px; height: 30px; }
+.pager button:hover, .pager label:hover { background: #ffffff17; color: white; }
+#prev svg { transform: rotate(90deg); }
+#next svg { transform: rotate(-90deg); }
+.status { margin: 21px 0 10px; font-size: 13px; font-weight: 570; color: var(--mark); background: color-mix(in srgb, var(--mark) 13%, transparent); padding: 4px 10px; border-radius: 6px; }
+.status svg { width: 15px; height: 15px; stroke-width: 2.2; }
+#destination { font: 600 20px/1.4 var(--code); letter-spacing: -.02em; }
+#destination span { color: var(--mark); }
+#finding { overflow-wrap: anywhere; }
+#destination, .path, #diff { max-height: 9rem; overflow: auto; }
+#trace { margin: 21px 0; }
+.stop { position: relative; padding-left: 26px; }
+.stop.old { padding-bottom: 18px; }
+.stop.old::before { content: ""; width: 1px; background: #ffffff47; position: absolute; inset: 12px auto -9px 6px; }
+.stop::after { content: ""; position: absolute; left: 1px; top: 5px; width: 7px; height: 7px; border-radius: 50%; border: 2px solid #b7aaff; background: #1c1d33; box-shadow: 0 0 0 4px #1c1d33; }
+.stop.now::after { border-color: var(--mark); background: var(--mark); }
+.stop-label { display: flex; gap: 12px; font-size: 13px; font-weight: 500; color: var(--dim); }
+.line { padding: 0 6px; background: #ffffff10; color: #ced0e4; font: 12px/21px var(--code); border-radius: 5px; }
+.line:hover { color: white; background: #ffffff25; }
+.path { margin-top: 3px; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; font-size: 18px; font-weight: 560; letter-spacing: -.02em; }
+.path svg { transform: rotate(-90deg); color: #9295b0; width: 16px; height: 16px; }
+#advice { border-top: 1px solid var(--rule); padding-top: 19px; }
+#fix-label { color: #87ebc8; }
+#message { color: #dee0f0; font-size: 14px; line-height: 1.55; }
+#diff { display: block; margin-top: 8px; color: white; font-size: 16px; }
+#diff strong { color: #88efcd; font-weight: 550; }
+#reason { margin-top: 7px; color: #c8cade; font-size: 14px; }
+.actions { display: flex; gap: 10px; margin-top: 20px; }
+.actions button, #begin { flex: 1; color: white; border: 1px solid #ffffff40; padding: 10px; font-size: 14px; }
+.actions button:hover, #begin:hover { background: #ffffff16; }
+#copy-link { background: #6654e9; border-color: #8d7ffa; }
+#copy-link:hover { background: #604de3; }
+.actions svg { width: 16px; height: 16px; }
+#manual textarea { width: 100%; height: 84px; padding: 10px; background: #ffffff12; font-size: 14px; }
+#manual label, #skipped:not(:empty) { margin-top: 14px; font-size: 13px; color: var(--dim); }
+#empty { margin-top: 65px; }
+#empty svg { width: 42px; height: 42px; color: #b4a8ff; }
+#empty h3 { font-size: 22px; padding: 16px 0 9px; }
+#empty p { color: var(--dim); font-size: 15px; }
+#begin { margin-top: 20px; padding-inline: 18px; }
+
+.guide { display: flex; justify-content: space-between; align-items: baseline; gap: 15px; padding: 16px 0 0; color: var(--muted); font-size: 13px; }
+.guide span { flex: none; }
+.guide svg { height: 15px; width: 15px; }
+.guide details { max-width: 680px; }
+.guide summary { width: fit-content; margin-left: auto; font-weight: 550; }
+.guide details p { font-size: 14px; line-height: 1.6; margin-top: 12px; }
+.guide a { color: var(--violet); }
+#reports { padding: 32px 0 36px; }
+#reports h2 { font-size: 20px; font-weight: 630; margin-bottom: 14px; letter-spacing: -.025em; }
+.reports { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.reports a { background: white; padding: 17px; border: 1px solid var(--line); border-radius: 11px; font-size: 14px; gap: 11px; }
+.reports svg:first-child { color: var(--violet); }
+.reports svg:last-child { margin-left: auto; color: #82869c; width: 15px; height: 15px; }
+.reports a:hover { border-color: #9287f6; }
+footer { padding: 24px 0 36px; font-size: 14px; color: var(--muted); border-top: 1px solid var(--line); }
+footer code { margin-left: 6px; color: var(--ink); }
+
+@media (max-width: 1050px) {
+  .wrap { width: 94%; }
+  .workspace { gap: 14px; }
+  .bar { padding: 0 14px; }
+  .surface { --gutter: 41px; font-size: 13px; }
+  .row b { padding-right: 12px; }
+  #review { padding-inline: 19px; }
+  .select label { display: none; }
+}
+@media (max-width: 900px) {
+  .wrap { width: min(94%, 750px); }
+  .intro { align-items: flex-start; flex-direction: column; padding: 26px 0 20px; }
+  .select label { display: inline; }
+  .workspace { display: flex; flex-direction: column-reverse; }
+  #review { padding-bottom: 20px; }
+  .review-header { height: 50px; }
+  #finding { display: grid; grid-template-columns: 1fr 1.1fr; column-gap: 24px; }
+  .status { place-self: start; margin-top: 16px; }
+  #destination, #trace { grid-column: 1; }
+  #trace { margin: 15px 0 0; }
+  #advice { grid-column: 2; grid-row: 1/4; border: none; display: flex; flex-direction: column; justify-content: center; }
+  #empty { margin-top: 18px; }
+  #empty svg { display: none; }
+  #empty h3 { padding-top: 0; }
+  #jump { display: block !important; border-top: 1px solid var(--line); padding: 12px 16px; font-size: 14px; color: var(--violet); }
+  .reports { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 670px) {
+  .wrap { width: calc(100% - 32px); }
+  nav { height: 58px; gap: 20px; }
+  nav .active { display: none; }
+  .brand { font-size: 22px; gap: 7px; margin-right: auto; }
+  .brand svg { width: 29px; height: 29px; }
+  .github { margin: 0; border: none; padding: 5px 0; gap: 4px; }
+  h1 { font-size: clamp(26px, 7.65vw, 32px); }
+  .intro p { font-size: 15px; margin-top: 6px; }
+  .controls { width: 100%; gap: 8px; }
+  .controls button, .select { font-size: 13px; padding: 0 11px; height: 40px; }
+  .select { justify-content: space-between; flex: 1; }
+  .select select { flex: 1; width: 100%; }
+  .select label { display: none; }
+  #finding { display: block; }
+  #trace { margin-bottom: 18px; }
+  #advice { border-top: 1px solid var(--rule); padding-top: 15px; }
+  #destination { font-size: 18px; }
+  .actions { margin-top: 16px; }
+  .drafts { display: block; }
+  .editor + .editor { border: none; border-top: 1px solid var(--line); }
+  .surface { font-size: 14px; --height: 24px; --pad: 12px; }
+  .bar { height: 48px; }
+  .source .surface { height: calc(100% - 48px); }
+  .guide { flex-direction: column; gap: 8px; }
+  .guide summary { margin-left: 0; }
+  .reports { gap: 9px; }
+  .reports a { font-size: 13px; padding: 13px 10px; gap: 7px; }
+  .reports svg:last-child { display: none; }
+  footer { flex-wrap: wrap; font-size: 13px; }
+  footer span { flex-wrap: wrap; }
+  footer code { margin-left: 0; }
+}
+@media (max-width: 390px) {
+  .wrap { width: calc(100% - 24px); }
+  .source .surface { --gutter: 34px; font-size: 13px; }
+  .controls button, .select { padding: 0 9px; gap: 5px; }
+  .select svg { right: 7px; }
+  #review { padding-inline: 15px; }
+  .actions { gap: 7px; }
+  .actions button { padding: 10px 5px; font-size: 13px; }
+  .actions button svg { width: 14px; height: 14px; }
+  .reports { grid-template-columns: 1fr; }
+  .reports svg:last-child { display: block; }
+}
+@media (forced-colors: active) {
+  .surface.ready textarea { color: CanvasText; }
+  .mirror { display: none; }
+}
+</style>
+  
+  
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -174,5 +449,574 @@
       <a href="https://github.com/charlielogic66/inkdiff">CLI guide <svg aria-hidden="true"><use href="#open"/></svg></a>
     </footer>
   </main>
+<script>// Single-document preview of Inkdiff's generated-anchor check. Input is text,
+// never markup. No DOM, filesystem, network, or document-path resolution.
+const InkAnchor = (() => {
+  'use strict';
+
+  // Plain, single-line labels and destinations, optionally with a quoted title.
+  // Delimiters and whitespace have separate roles to keep failed matches cheap.
+  const inline = /((!?)\[([^\[\]]*)\]\([ \t]*)(?:<([^<>]+)>|([^\s<>()]+))(?:[ \t]+(?:"[^"]*"|'[^']*'))?[ \t]*\)/g;
+  const tag = /<\/?[A-Za-z][\w:-]*(?:[ \t][^<>\n]*)?\/?>/g;
+  const literal = /<!--[\s\S]*?(?:-->|$)|<(pre|code|script|style)\b[^<>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi;
+
+  function slug(title) {
+    return title.replace(inline, '$3').replace(tag, '')
+      .replace(/(?<![\p{L}\p{N}_])_{1,3}(?=\S)|(?<=\S)_{1,3}(?![\p{L}\p{N}_])/gu, '')
+      .trim().toLowerCase().replace(/ /g, '-').replace(/[^\p{L}\p{M}\p{N}_-]/gu, '');
+  }
+
+  // Preserve line and UTF-16 column positions for highlighting and copying.
+  function blank(value) {
+    return value.replace(/[^\n]/g, ' ');
+  }
+
+  function* prose(text) {
+    const lines = text.replace(/\r\n?/g, '\n').split('\n');
+    let fence = null;
+    const clean = lines.map(line => {
+      if (fence) {
+        const close = /^ {0,3}(`+|~+)[ \t]*$/.exec(line);
+        if (close && close[1].startsWith(fence)) fence = null;
+        return '';
+      }
+      if (/^(?: {4}|\t)/.test(line)) return '';
+      const open = /^ {0,3}(`{3,}|~{3,})(.*)/.exec(line);
+      if (open && !(open[1][0] === '`' && open[2].includes('`'))) {
+        fence = open[1];
+        return '';
+      }
+      return line;
+    }).join('\n').replace(literal, blank).split('\n');
+    for (let i = 0; i < clean.length; i++) {
+      if (clean[i]) yield {line: i + 1, clean: clean[i], raw: lines[i]};
+    }
+  }
+
+  // Reuse a tree of slug paths across the drafts. A long parent heading only
+  // needs one lookup, even when thousands of headings sit beneath it.
+  function outline(text, root, side) {
+    const stack = [];
+    const headings = [];
+    const suffix = new Map();
+    const byId = new Map();
+    for (const {line, clean} of prose(text.replace(/^\ufeff/, ''))) {
+      const match = /^ {0,3}(#{1,6})(?:[ \t]+(.*)|$)/.exec(clean);
+      if (!match) continue;
+      if (headings.length >= 2500) throw new Error('Use up to 2,500 headings in each draft.');
+      const level = match[1].length;
+      const title = (match[2] || '').trim().replace(/(?:^|[ \t])#+$/, '').trimEnd();
+      const custom = /(?:^|\s)\{:?\s*#([^\s{}]+)\s*\}$/.exec(title);
+      const stem = slug(custom ? title.slice(0, custom.index) : title);
+      while (stack.length && stack.at(-1).level >= level) stack.pop();
+      const parent = stack.at(-1);
+      const children = (parent?.node || root).children;
+      if (!children.has(stem)) children.set(stem, {children: new Map()});
+      const node = children.get(stem);
+
+      // Explicit IDs don't advance the counter, but can shadow generated IDs.
+      let id = custom ? custom[1] : stem;
+      if (!custom) {
+        while (suffix.has(id)) {
+          const next = suffix.get(stem) + 1;
+          suffix.set(stem, next);
+          id = stem + '-' + next;
+        }
+        suffix.set(id, 0);
+      }
+      const heading = {line, path: [...(parent?.heading.path || []), title], id, stem};
+      const empty = !stem || parent?.empty;
+      const entry = {heading, node, level, empty, custom: !!custom};
+      node[side] = side in node ? null : entry; // null means a repeated path
+      byId.set(id, byId.has(id) ? null : entry);
+      stack.push(entry);
+      headings.push(heading);
+    }
+    return {headings, byId};
+  }
+
+  // Pair equal-length backtick runs without searching the same tail repeatedly.
+  function hideCode(line) {
+    if (!line.includes('`')) return line;
+    const runs = [...line.matchAll(/`+/g)];
+    const next = new Map();
+    for (let i = runs.length - 1; i >= 0; i--) {
+      const length = runs[i][0].length;
+      runs[i].close = next.get(length);
+      next.set(length, i);
+    }
+    const pieces = [];
+    let start = 0;
+    for (let i = 0; i < runs.length; i++) {
+      const run = runs[i];
+      if (run.close === undefined) continue;
+      i = run.close;
+      const end = runs[i].index + runs[i][0].length;
+      pieces.push(line.slice(start, run.index), ' '.repeat(end - run.index));
+      start = end;
+    }
+    return pieces.join('') + line.slice(start);
+  }
+
+  function* occurrences(links) {
+    for (const {line, clean, raw} of prose(links)) {
+      const bare = raw.trim();
+      if (raw === clean && bare.includes('#') && /^[^\s<>\[\]()\\`]+$/.test(bare)) {
+        yield {line, start: raw.indexOf(bare), text: bare, destination: bare, offset: 0};
+        continue;
+      }
+      const masked = hideCode(clean).replace(tag, blank);
+      for (const match of masked.matchAll(inline)) {
+        const start = match.index;
+        if (raw[start - 1] === '\\') continue;
+        const text = raw.slice(start, start + match[0].length);
+        const offset = match[1].length + Number(!!match[4]);
+        const destination = match[4] || match[5];
+        if (match[2] || !text.startsWith(destination, offset)) {
+          yield null; // image or hidden markup
+        } else {
+          yield {line, start, text, destination, offset};
+        }
+      }
+    }
+  }
+
+  function fragment(destination) {
+    if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(destination.trimStart()) ||
+        /[\p{Cc}\\]/u.test(destination)) return null;
+    const hash = destination.indexOf('#');
+    if (hash < 0) return null;
+    try {
+      const id = decodeURIComponent(destination.slice(hash + 1));
+      return !id || /[\s#\p{Cc}]/u.test(id) ? null : id;
+    } catch {
+      return null; // malformed percent escape or UTF-8
+    }
+  }
+
+  function assess(old, current, afterIds) {
+    if (old === null || current === null) return 'ambiguous';
+    if (!old) return current ? 'fixed' : 'existing';
+    if (!current) return 'missing';
+    if (old.node.before !== old || current.node.after !== current ||
+        old.empty || current.empty) return 'ambiguous';
+    const a = old.heading, b = current.heading;
+    const samePath = h => a.path.length === h.path.length &&
+      a.path.every((part, i) => part === h.path[i]);
+    if (samePath(b)) return 'unchanged';
+
+    // Match the original exact path once in each draft. Also require the
+    // landing's exact leaf title: a literal "Setup-1" is not a second "Setup".
+    const restored = old.node.after;
+    if (old.custom || current.custom || !restored || restored.custom ||
+        afterIds.get(restored.heading.id) !== restored ||
+        a.stem !== b.stem || a.path.at(-1) !== b.path.at(-1) ||
+        !samePath(restored.heading)) return 'ambiguous';
+    return 'retargeted';
+  }
+
+  function compare(before, after, links) {
+    // Bound work for live updates. Reject over-limit input, never truncate it.
+    if (Math.max(before.length, after.length, links.length) > 100000) {
+      throw new Error('Use up to 100,000 characters in each editor.');
+    }
+    const root = {children: new Map()};
+    const left = outline(before, root, 'before');
+    const right = outline(after, root, 'after');
+    const results = [];
+    let skipped = 0;
+    for (const link of occurrences(links)) {
+      if (results.length + skipped >= 500) throw new Error('Use up to 500 links per comparison.');
+      const id = link && fragment(link.destination);
+      if (!id) {
+        skipped++;
+        continue;
+      }
+      const {line, start, text, destination, offset} = link;
+      const old = left.byId.get(id);
+      const current = right.byId.get(id);
+      const status = assess(old, current, right.byId);
+      const suggested = status === 'retargeted' ? old.node.after.heading : null;
+      const replacement = suggested
+        ? text.slice(0, offset + destination.indexOf('#') + 1) +
+          encodeURIComponent(suggested.id) + text.slice(offset + destination.length)
+        : null;
+      results.push({line, start, text, destination, before: old?.heading || null,
+        after: current?.heading || null, suggested, replacement, status});
+    }
+    return {before: left.headings, after: right.headings, results, skipped};
+  }
+
+  return {compare};
+})();
+
+if (typeof module !== 'undefined') module.exports = InkAnchor;
+</script>
+<script>'use strict';
+
+(() => {
+  const $ = selector => document.querySelector(selector);
+  const fields = ['before', 'after', 'links'];
+  const original = '## Linux\n### Setup\nRun install.sh.\n\n## macOS\n### Setup\nOpen Installer.pkg.';
+  const revised = '## Windows\n### Setup\nRun setup.exe.\n\n' + original;
+  const mac = '[macOS setup](guide.md#setup-1)';
+  const examples = {
+    insert: [original, revised, mac],
+    missing: [original, original.replace('### Setup\nOpen Installer.pkg.', '### First run\nOpen Installer.pkg.'), mac],
+    mixed: [original, revised, [mac, '[Linux setup](guide.md#setup)', '[macOS](guide.md#macos)', '[Help](guide.md#help)'].join('\n')],
+    ambiguous: [original, revised + '\n\n## macOS\n### Setup\nUse the package manager.', mac],
+    stable: [original, original.replace('Open Installer.pkg.', 'Double-click Installer.pkg.'), mac],
+    custom: ['', '', '']
+  };
+
+  const labels = {
+    retargeted: ['Retargeted', 'turn', ''],
+    missing: ['Broken link', 'warn', 'This heading ID disappeared in the revised draft. Check whether the section was removed or renamed.'],
+    existing: ['Already broken', 'warn', 'Neither draft has this heading ID. Check the spelling of the fragment and the target file.'],
+    fixed: ['Now resolves', 'check', 'Only the revised draft has this heading ID. Check that this is the section you intended.'],
+    unchanged: ['Same destination', 'check', 'The link still points to the same heading path. Body text may have changed.'],
+    ambiguous: ['Needs review', 'warn', 'There is no unique, reliable match for the original section. Compare the heading paths before editing the link.']
+  };
+
+  let selected = 0;
+  let comparison;
+  let finding;
+  let pending = '';
+  let drafts = [...examples.custom];
+  const example = $('#example');
+  const introduction = $('.intro p').textContent;
+  const inputs = Object.fromEntries(fields.map(id => [id, $('#' + id)]));
+
+  // Keep the native textarea responsible for input, selection and scrolling.
+  // Only the visible rows are repeated in the non-interactive colored layer.
+  class Editor {
+    constructor(id) {
+      this.id = id;
+      this.input = inputs[id];
+      this.frame = this.input.parentElement;
+      this.mirror = this.frame.querySelector('.mirror');
+      this.input.addEventListener('scroll', () => this.paint());
+      new ResizeObserver(() => this.paint()).observe(this.frame);
+    }
+
+    update() {
+      this.lines = this.input.value.split('\n');
+      if (this.id === 'links') this.frame.parentElement.classList.toggle('multiple', this.lines.length > 2);
+      this.headings = new Map(comparison?.[this.id]?.map(heading => [heading.line, heading]));
+      this.marks = new Map();
+      if (finding) {
+        if (this.id === 'links') this.marks.set(finding.line, 'focused');
+        if (this.id === 'before' && finding.before) this.marks.set(finding.before.line, 'old');
+        if (this.id === 'after') {
+          if (finding.after) this.marks.set(finding.after.line, 'now');
+          if (finding.suggested) this.marks.set(finding.suggested.line, 'new');
+        }
+      }
+      this.paint();
+    }
+
+    metrics() {
+      const style = getComputedStyle(this.input);
+      return {height: parseFloat(style.lineHeight), pad: parseFloat(style.paddingTop)};
+    }
+
+    reveal(line) {
+      const {height, pad} = this.metrics();
+      const top = pad + (line - 1) * height;
+      const view = this.input;
+      if (top < view.scrollTop || top + height > view.scrollTop + view.clientHeight) {
+        view.scrollTop = top - view.clientHeight / 2;
+        this.paint();
+      }
+    }
+
+    paint() {
+      if (!this.lines) return;
+      const {height} = this.metrics();
+      const wide = this.frame.clientWidth - 100;
+      const first = Math.floor(this.input.scrollTop / height);
+      const end = Math.min(this.lines.length, first + Math.ceil(this.input.clientHeight / height) + 1);
+      this.mirror.style.transform = 'translateY(' + (first * height - this.input.scrollTop) + 'px)';
+      const rows = document.createDocumentFragment();
+      for (let i = first; i < end; i++) {
+        const row = document.createElement('div');
+        row.className = 'row ' + (this.marks.get(i + 1) || '');
+        const number = document.createElement('b');
+        number.textContent = i + 1;
+        const clip = document.createElement('div');
+        const text = document.createElement('span');
+        text.style.transform = 'translateX(' + (-this.input.scrollLeft) + 'px)';
+        const value = this.lines[i];
+        const heading = this.headings.get(i + 1);
+        if (heading) {
+          row.classList.add('heading');
+          const hashes = document.createElement('i');
+          hashes.textContent = value.match(/^ *#+/)?.[0] || '';
+          text.append(hashes, value.slice(hashes.textContent.length));
+        } else if (this.id === 'links' && finding?.line === i + 1) {
+          const highlight = document.createElement('strong');
+          highlight.textContent = finding.destination;
+          const offset = finding.text.startsWith('[') ? finding.text.indexOf('](') + 2 : 0;
+          const start = value.indexOf(finding.destination, finding.start + offset);
+          text.append(value.slice(0, start), highlight, value.slice(start + finding.destination.length));
+        } else {
+          text.textContent = value;
+        }
+        clip.append(text);
+        row.append(number, clip);
+        // Show generated IDs next to related headings where there's space.
+        const stem = finding?.before?.stem || finding?.after?.stem;
+        if (stem && heading?.stem === stem && this.input.scrollLeft === 0 &&
+            (value.length + heading.id.length) * 10 < wide && !value.includes('\t')) {
+          const id = document.createElement('em');
+          id.textContent = '#' + heading.id;
+          row.append(id);
+        }
+        rows.append(row);
+      }
+      this.mirror.replaceChildren(rows);
+      this.frame.classList.add('ready');
+    }
+  }
+
+  const editors = Object.fromEntries(fields.map(id => [id, new Editor(id)]));
+
+  function showPath(selector, heading) {
+    const path = $(selector);
+    path.replaceChildren();
+    if (!heading) {
+      path.textContent = finding.status === 'ambiguous' ? 'Ambiguous target' : 'No matching heading';
+      return;
+    }
+    for (const title of heading.path) {
+      if (path.childElementCount) path.append($('.select svg').cloneNode(true));
+      const piece = document.createElement('span');
+      piece.textContent = title || '(untitled)';
+      path.append(piece);
+    }
+  }
+
+  function jump(selector, heading, field) {
+    const button = $(selector);
+    button.hidden = !heading;
+    if (!heading) return;
+    button.textContent = 'L' + heading.line;
+    button.title = 'Show line ' + heading.line + ' in the ' + field + ' draft';
+    button.setAttribute('aria-label', button.title);
+    button.onclick = () => {
+      const editor = editors[field];
+      const offset = editor.lines.slice(0, heading.line - 1).reduce((n, text) => n + text.length + 1, 0);
+      editor.input.focus({preventScroll: true});
+      editor.input.setSelectionRange(offset, offset + editor.lines[heading.line - 1].length);
+      editor.reveal(heading.line);
+      editor.input.scrollIntoView({block: 'nearest'});
+    };
+  }
+
+  function display() {
+    const count = comparison?.results.length || 0;
+    finding = comparison?.results[selected];
+    for (const editor of Object.values(editors)) editor.update();
+    $('#manual').hidden = true;
+    $('#manual textarea').value = '';
+    $('#single').hidden = count > 1;
+    $('#single').textContent = count === 1 ? '1 link' : '0 links';
+    $('.pager').hidden = count <= 1;
+    $('#pick').value = String(selected);
+    $('#counter').textContent = (selected + 1) + ' / ' + count;
+    $('#empty').hidden = !!finding;
+    $('#finding').hidden = !finding;
+    const skipped = comparison?.skipped || 0;
+    $('#skipped').textContent = skipped ? 'Skipped ' + skipped + ' external or unsupported ' +
+      (skipped === 1 ? 'destination.' : 'destinations.') : '';
+    $('#jump').textContent = 'See link review ↑';
+    if (!finding) {
+      const title = pending || 'Add a local link';
+      $('#empty h3').textContent = title;
+      $('#empty p').textContent = pending
+        ? 'Edit the drafts and the unchanged links to update this review.'
+        : 'Paste a link like [Setup](guide.md#setup) or a fragment like #setup in the unchanged links field.';
+      $('#live').textContent = title;
+      return;
+    }
+
+    const {status, before, after, suggested, destination} = finding;
+    const [state, icon, message] = labels[status];
+    $('#jump').textContent = state + ' · See link review ↑';
+    $('#review').dataset.state = status;
+    $('#state').textContent = state;
+    $('#status-icon').setAttribute('href', '#' + icon);
+    const hash = destination.indexOf('#');
+    const fragment = document.createElement('span');
+    fragment.textContent = destination.slice(hash);
+    $('#destination').replaceChildren(destination.slice(0, hash), fragment);
+    showPath('#original', before);
+    showPath('#current', after);
+    jump('#was', before, 'before');
+    jump('#now', after, 'after');
+    jump('#fix-line', suggested, 'after');
+    $('#fix-label').hidden = $('#copy-link').hidden = $('#diff').hidden = !suggested;
+    $('#message').textContent = message;
+    $('#message').hidden = !!suggested;
+    $('#reason').hidden = !suggested;
+    if (suggested) {
+      const replacement = document.createElement('strong');
+      replacement.textContent = '#' + encodeURIComponent(suggested.id);
+      $('#diff').replaceChildren(destination.slice(0, hash), replacement);
+      $('#reason').textContent = 'This restores the original destination.';
+    }
+    $('#live').textContent = state + ' · ' + destination +
+      (suggested ? ' · Suggested change ' + $('#diff').textContent : '');
+  }
+
+  function compare() {
+    pending = '';
+    comparison = null;
+    const missing = fields.find(field => !inputs[field].value.trim());
+    if (missing) {
+      pending = {before: 'Add the original draft', after: 'Add the revised draft', links: 'Add an unchanged link'}[missing];
+    } else {
+      try {
+        comparison = InkAnchor.compare(...fields.map(field => inputs[field].value));
+      } catch (error) {
+        pending = error.message;
+      }
+    }
+    const results = comparison?.results || [];
+    if (selected >= results.length) selected = 0;
+    $('#pick').replaceChildren(...results.map((link, i) =>
+      new Option((i + 1) + '. ' + labels[link.status][0] + ' · ' + link.destination.slice(0, 100), i)));
+    display();
+  }
+
+  function select(index) {
+    selected = index;
+    display();
+    editors.links.reveal(finding.line);
+    if (finding.before) editors.before.reveal(finding.before.line);
+    if (finding.after) editors.after.reveal(finding.after.line);
+  }
+
+  function atCursor() {
+    const results = comparison?.results;
+    if (!results?.length) return;
+    const preceding = inputs.links.value.slice(0, inputs.links.selectionStart).split('\n');
+    const col = preceding.at(-1).length;
+    const index = results.findIndex(link => link.line === preceding.length &&
+      link.start <= col && col <= link.start + link.text.length);
+    if (index >= 0 && index !== selected) select(index);
+  }
+
+  $('#pick').addEventListener('change', event => select(Number(event.target.value)));
+  $('#prev').onclick = () => select((selected || comparison.results.length) - 1);
+  $('#next').onclick = () => select((selected + 1) % comparison.results.length);
+  inputs.links.addEventListener('click', atCursor);
+  inputs.links.addEventListener('keyup', atCursor);
+  $('#begin').onclick = () => (Object.values(inputs).find(input => !input.value.trim()) || inputs.links).focus();
+
+  function showControls() {
+    const custom = example.value === 'custom';
+    $('.intro p').textContent = custom
+      ? 'Use # headings and links to one document. File paths are ignored.'
+      : introduction;
+    $('.select label').textContent = custom ? 'Input' : 'Example';
+    $('#custom').hidden = custom;
+    $('#reset').hidden = !custom;
+  }
+
+  function load(name) {
+    example.value = name;
+    showControls();
+    $('#file-error').textContent = '';
+    const values = name === 'custom' ? drafts : examples[name];
+    fields.forEach((field, index) => {
+      inputs[field].value = values[index];
+      inputs[field].scrollTop = inputs[field].scrollLeft = 0;
+    });
+    selected = 0;
+    compare();
+  }
+
+  function edited(field) {
+    $('#file-error').textContent = '';
+    example.value = 'custom';
+    drafts = fields.map(field => inputs[field].value);
+    showControls();
+    compare();
+    if (field === 'links') atCursor();
+  }
+
+  for (const field of fields) inputs[field].addEventListener('input', () => edited(field));
+  example.addEventListener('change', () => load(example.value));
+  $('#custom').onclick = () => {
+    load('custom');
+    inputs.before.focus();
+  };
+  $('#reset').onclick = () => load('insert');
+
+  for (const button of document.querySelectorAll('.file')) {
+    button.onclick = () => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.md,.markdown,.mdx,.txt,text/plain,text/markdown';
+      input.onchange = async () => {
+        const file = input.files[0];
+        if (!file) return;
+        try {
+          const message = 'Choose a text file with up to 100,000 characters.';
+          if (file.size > 400000) throw new Error(message);
+          const contents = new TextDecoder('utf-8', {fatal: true}).decode(await file.arrayBuffer());
+          if (contents.length > 100000) throw new Error(message);
+          if (contents.includes('\0')) throw new Error('Choose a UTF-8 text file.');
+          const field = button.dataset.input;
+          inputs[field].value = contents;
+          inputs[field].scrollTop = inputs[field].scrollLeft = 0;
+          inputs[field].setSelectionRange(0, 0);
+          if (field === 'links') selected = 0;
+          edited(field);
+        } catch (error) {
+          $('#file-error').textContent = error instanceof TypeError ? 'Choose a UTF-8 text file.' : error.message;
+        }
+      };
+      input.click();
+    };
+  }
+
+  function reviewText() {
+    const {line, destination, before, after, replacement, status} = finding;
+    const describe = heading => heading ? heading.path.join(' > ') + ' (line ' + heading.line + ')' : 'No unique heading';
+    const lines = [
+      labels[status][0] + ' on source line ' + line + ' — ' + destination,
+      'Before — ' + describe(before),
+      'After — ' + describe(after),
+      replacement ? 'Suggested change — ' + replacement : labels[status][2]
+    ];
+    // Indent as a literal Markdown block when pasted into a review.
+    return lines.map(line => '    ' + line).join('\n');
+  }
+
+  async function copy(button, value) {
+    try {
+      await navigator.clipboard.writeText(value);
+      $('#manual').hidden = true;
+      const label = button.querySelector('span');
+      label.textContent = 'Copied';
+      $('#live').textContent = 'Copied to clipboard';
+      clearTimeout(button.timer);
+      button.timer = setTimeout(() => {
+        label.textContent = button.id === 'copy-link' ? 'Copy link' : 'Copy review';
+      }, 1400);
+    } catch {
+      $('#manual').hidden = false;
+      $('#copy-text').value = value;
+      $('#copy-text').focus();
+      $('#copy-text').select();
+    }
+  }
+  $('#copy-link').onclick = event => copy(event.currentTarget, finding.replacement);
+  $('#copy-review').onclick = event => copy(event.currentTarget, reviewText());
+  load('insert');
+})();
+</script>
 </body>
 </html>
