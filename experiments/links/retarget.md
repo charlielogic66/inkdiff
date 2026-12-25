@@ -1,8 +1,10 @@
 # When a working link jumps to the wrong section
 
+This study measured Inkdiff 0.4. The [follow-up comparison](prose.md) retests the missed cases in 0.5.
+
 The [release study](README.md#what-the-warnings-mean) found **zero retargeted links** in six comparisons of MkDocs, uv and mdBook. Those scans checked 7,153 local link occurrences at the head revisions, including many without a heading fragment. No real warning was available to evaluate, and the result cannot establish how often this problem occurs.
 
-We then made known changes to the three final snapshots. **Inkdiff detected all 72 selected links** when an earlier heading took their original anchor. **It detected none of the 72** when we also added a sentence to each referring line. The label and URL stayed identical. The [matching rule](../../docs/retargeted.md#when-inkdiff-suggests-a-fix) requires the entire line to match, so a review of changed prose still matters.
+We then made known changes to the three final snapshots. **Inkdiff detected all 72 selected links** when an earlier heading took their original anchor. **It detected none of the 72** when we also added a sentence to each referring line. The label and URL stayed identical. Version 0.4 required the entire referring line to match.
 
 ## What changed in the target files?
 

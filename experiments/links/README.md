@@ -105,4 +105,4 @@ cmp "$work/warnings.svg" experiments/links/warnings.svg
 python3 -B -m unittest experiments.links.test_run
 ```
 
-For a short walkthrough of the report, see the [link review guide](../../docs/link-review.md).
+For a short walkthrough of the report, see the [link review guide](../../docs/link-review.md). Two follow-up studies examine [links that open the wrong section](retarget.md) and [what happens when the surrounding prose also changes](prose.md).

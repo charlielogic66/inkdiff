@@ -1,0 +1,164 @@
+{
+  "inkdiff_version": "0.5.0",
+  "projects": {
+    "mdbook": {
+      "controlled": {
+        "append": {
+          "detected": 2,
+          "detected_repeated": 0,
+          "exact_suggestions": 2,
+          "patched": 0,
+          "review_only": 2
+        },
+        "control_alerts": {
+          "duplicate_base": 0,
+          "duplicate_head": 0,
+          "label": 0,
+          "query": 0
+        },
+        "links": 2,
+        "prefix": {
+          "detected": 2,
+          "detected_repeated": 0,
+          "exact_suggestions": 2,
+          "patched": 0,
+          "review_only": 2
+        },
+        "repeated": 0,
+        "single": 2,
+        "unchanged": {
+          "detected": 2,
+          "detected_repeated": 0,
+          "exact_suggestions": 2,
+          "patched": 2,
+          "review_only": 0
+        }
+      },
+      "intervals": [
+        {
+          "after_links": 157,
+          "base": "v0.4.40",
+          "head": "v0.4.52",
+          "retargeted": 0
+        }
+      ],
+      "versions": {
+        "v0.4.40": "94b922d27aea47183ebf270e2f6f32561d960852",
+        "v0.4.52": "f6dd0a4a13dfbf02a31ad8494e671fcddf832e48"
+      }
+    },
+    "mkdocs": {
+      "controlled": {
+        "append": {
+          "detected": 4,
+          "detected_repeated": 0,
+          "exact_suggestions": 4,
+          "patched": 0,
+          "review_only": 4
+        },
+        "control_alerts": {
+          "duplicate_base": 0,
+          "duplicate_head": 0,
+          "label": 0,
+          "query": 0
+        },
+        "links": 6,
+        "prefix": {
+          "detected": 4,
+          "detected_repeated": 0,
+          "exact_suggestions": 4,
+          "patched": 0,
+          "review_only": 4
+        },
+        "repeated": 2,
+        "single": 4,
+        "unchanged": {
+          "detected": 6,
+          "detected_repeated": 2,
+          "exact_suggestions": 6,
+          "patched": 6,
+          "review_only": 0
+        }
+      },
+      "intervals": [
+        {
+          "after_links": 332,
+          "base": "1.4.3",
+          "head": "1.5.3",
+          "retargeted": 0
+        },
+        {
+          "after_links": 329,
+          "base": "1.5.3",
+          "head": "1.6.1",
+          "retargeted": 0
+        }
+      ],
+      "versions": {
+        "1.4.3": "3d1b0113c2e3785c59f263c1bff9a76382dc883e",
+        "1.5.3": "00b648f0884244a139f034554b59a032113176f6",
+        "1.6.1": "bb7e8b62185b11d9f59bb7f50b13c15134f62f8a"
+      }
+    },
+    "uv": {
+      "controlled": {
+        "append": {
+          "detected": 60,
+          "detected_repeated": 0,
+          "exact_suggestions": 60,
+          "patched": 0,
+          "review_only": 60
+        },
+        "control_alerts": {
+          "duplicate_base": 0,
+          "duplicate_head": 0,
+          "label": 0,
+          "query": 0
+        },
+        "links": 64,
+        "prefix": {
+          "detected": 60,
+          "detected_repeated": 0,
+          "exact_suggestions": 60,
+          "patched": 0,
+          "review_only": 60
+        },
+        "repeated": 4,
+        "single": 60,
+        "unchanged": {
+          "detected": 64,
+          "detected_repeated": 4,
+          "exact_suggestions": 64,
+          "patched": 64,
+          "review_only": 0
+        }
+      },
+      "intervals": [
+        {
+          "after_links": 1953,
+          "base": "0.6.0",
+          "head": "0.7.0",
+          "retargeted": 0
+        },
+        {
+          "after_links": 2093,
+          "base": "0.7.0",
+          "head": "0.8.0",
+          "retargeted": 0
+        },
+        {
+          "after_links": 2289,
+          "base": "0.8.0",
+          "head": "0.9.0",
+          "retargeted": 0
+        }
+      ],
+      "versions": {
+        "0.6.0": "591f38c25e577d29bb4fd0dde7cdb614f3129bfc",
+        "0.7.0": "62bca8c34ca5bd192dffc923552e80056588e05b",
+        "0.8.0": "0b23572941e271086485227f7c2b5c440062660f",
+        "0.9.0": "39b6886536b20a239453b9abce590bbadd99a314"
+      }
+    }
+  }
+}
