@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Compare two Markdown drafts in your browser. Catch links that still resolve but now land on a different heading, and copy a suggested fix.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-wLKPYQRfJp+D9qFMDolTxBw6+ofw1jNa5rwGlWxlxxY='; script-src 'sha256-xBSkZ4L0AG8mq7qE8Ua5J4xQRMdHwjSPG2DM+M0J6HM=' 'sha256-E7LGK+MFIBtaXM7pgnB8MBIKyWjZlyJb/Dy/dQ12mzs='; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="Compare two Markdown drafts in your browser. Find links that open the wrong section, verify a fix and download the edited Markdown.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-90lapYX2jwOabFMO394oGXS9C8Q0V8YdVCBu6DHRyzg='; script-src 'sha256-Yhbf9MUl1Jq2kVPgDT/2q9tndfBkgXLED/Xo/AwuPPE=' 'sha256-vYY1FoOMhhy3Y8I1PuBafxm2veNSOZnvOrGvHfMn/hg='; img-src data:; base-uri 'none'; form-action 'none'">
   <title>Inkdiff · Markdown link inspector</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='11' fill='%235949df'/%3E%3Cpath d='M12 10h9l-6 20H6zm13 0h9L19 30z' fill='white'/%3E%3C/svg%3E">
   <style>:root {
@@ -75,6 +75,9 @@ h1 { font: 670 clamp(32px, 3.4vw, 42px)/1.14 "Inter Display", Inter, sans-serif;
 .editor + .editor { border-left: 1px solid var(--line); }
 .source { border-top: 1px solid var(--line); flex: 1 0 140px; }
 .source.multiple { flex-basis: 190px; }
+#prior { border-top: 1px solid var(--line); }
+#earlier { display: block; width: 100%; padding: 12px 18px; font: 14px/22px var(--code); resize: vertical; min-height: 54px; }
+#earlier:focus-visible { outline-offset: -3px; }
 .bar, .review-header { display: flex; justify-content: space-between; height: 56px; padding: 0 18px; border-bottom: 1px solid var(--line); }
 .bar { font-size: 15px; background: #fcfcff; }
 .bar label { font-weight: 630; gap: 9px; }
@@ -133,13 +136,13 @@ h1 { font: 670 clamp(32px, 3.4vw, 42px)/1.14 "Inter Display", Inter, sans-serif;
 .row.now { background: #fff0e3; box-shadow: inset 3px 0 #e78b46; }
 .row.now i, .row.now b { color: #ab550d; }
 .row.new { background: #e5f8f1; box-shadow: inset 3px 0 #169774; }
-.row.new i, .row.new b { color: #05765a; }
+.row.new i, .row.new b, .row.new strong { color: #05765a; }
 .row.old b { color: #5543d3; }
 .row.focused { background: #f6f5ff; }
 #file-error:not(:empty) { padding: 12px 18px; color: #982911; font-size: 14px; border-top: 1px solid var(--line); }
 
 #review { background: #1c1d33; color: white; padding: 0 25px 24px; --dim: #b8bbd0; --rule: #ffffff23; --mark: #ffc185; }
-#review[data-state="unchanged"], #review[data-state="fixed"] { --mark: #81e6c5; }
+#review[data-state="unchanged"], #review[data-state="fixed"], #review[data-state="verified"] { --mark: #81e6c5; }
 #review[data-state="missing"], #review[data-state="existing"] { --mark: #ffa7ae; }
 .review-header { padding: 0; height: 57px; border-color: var(--rule); }
 #review h2 { font-size: 17px; letter-spacing: -.025em; font-weight: 610; }
@@ -164,7 +167,8 @@ h1 { font: 670 clamp(32px, 3.4vw, 42px)/1.14 "Inter Display", Inter, sans-serif;
 .stop.old::before { content: ""; width: 1px; background: #ffffff47; position: absolute; inset: 12px auto -9px 6px; }
 .stop::after { content: ""; position: absolute; left: 1px; top: 5px; width: 7px; height: 7px; border-radius: 50%; border: 2px solid #b7aaff; background: #1c1d33; box-shadow: 0 0 0 4px #1c1d33; }
 .stop.now::after { border-color: var(--mark); background: var(--mark); }
-.stop-label { display: flex; gap: 12px; font-size: 13px; font-weight: 500; color: var(--dim); }
+.stop-label { display: flex; gap: 10px; font-size: 13px; font-weight: 500; color: var(--dim); }
+.stop-label code { max-height: 3rem; overflow: auto; }
 .line { padding: 0 6px; background: #ffffff10; color: #ced0e4; font: 12px/21px var(--code); border-radius: 5px; }
 .line:hover { color: white; background: #ffffff25; }
 .path { margin-top: 3px; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; font-size: 18px; font-weight: 560; letter-spacing: -.02em; }
@@ -178,8 +182,16 @@ h1 { font: 670 clamp(32px, 3.4vw, 42px)/1.14 "Inter Display", Inter, sans-serif;
 .actions { display: flex; gap: 10px; margin-top: 20px; }
 .actions button, #begin { flex: 1; color: white; border: 1px solid #ffffff40; padding: 10px; font-size: 14px; }
 .actions button:hover, #begin:hover { background: #ffffff16; }
-#copy-link { background: #6654e9; border-color: #8d7ffa; }
-#copy-link:hover { background: #604de3; }
+#apply { background: #6654e9; border-color: #8d7ffa; }
+#apply:hover { background: #604de3; }
+#copy-link { color: white; gap: 5px; font-size: 13px; margin-left: auto; padding: 5px 0 5px 7px; }
+#copy-link svg, #save svg { width: 15px; height: 15px; }
+#copy-link:hover { color: #bcb3ff; }
+#export { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--rule); margin-top: 16px; padding-top: 14px; }
+#progress { color: #d2d4e6; font-size: 13px; }
+#save { background: #b9f3df; color: #133d31; padding: 8px 12px; font-size: 14px; white-space: nowrap; }
+#save:hover { background: #92e9cb; }
+#change-error:not(:empty) { color: #ffc185; margin-top: 12px; font-size: 14px; }
 .actions svg { width: 16px; height: 16px; }
 #manual textarea { width: 100%; height: 84px; padding: 10px; background: #ffffff12; font-size: 14px; }
 #manual label, #skipped:not(:empty) { margin-top: 14px; font-size: 13px; color: var(--dim); }
@@ -198,7 +210,7 @@ h1 { font: 670 clamp(32px, 3.4vw, 42px)/1.14 "Inter Display", Inter, sans-serif;
 .guide a { color: var(--violet); }
 #reports { padding: 32px 0 36px; }
 #reports h2 { font-size: 20px; font-weight: 630; margin-bottom: 14px; letter-spacing: -.025em; }
-.reports { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.reports { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
 .reports a { background: white; padding: 17px; border: 1px solid var(--line); border-radius: 11px; font-size: 14px; gap: 11px; }
 .reports svg:first-child { color: var(--violet); }
 .reports svg:last-child { margin-left: auto; color: #82869c; width: 15px; height: 15px; }
@@ -214,6 +226,7 @@ footer code { margin-left: 6px; color: var(--ink); }
   .row b { padding-right: 12px; }
   #review { padding-inline: 19px; }
   .select label { display: none; }
+  .reports { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 900px) {
   .wrap { width: min(94%, 750px); }
@@ -291,6 +304,7 @@ footer code { margin-left: 6px; color: var(--ink); }
     <symbol id="open" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
     <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="upload" viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></symbol>
     <symbol id="edit" viewBox="0 0 24 24"><path d="m3 21 5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L4 16zM14 6l4 4"/></symbol>
     <symbol id="doc" viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM13 2v7h7M8 13h8m-8 4h6"/></symbol>
     <symbol id="link" viewBox="0 0 24 24"><path d="m10 13 4-4m-8 1-2 2a5 5 0 0 0 7 7l3-3a5 5 0 0 0 0-7m4 4 2-2a5 5 0 1 0-7-7l-3 3a5 5 0 0 0 0 7"/></symbol>
@@ -328,6 +342,7 @@ footer code { margin-left: 6px; color: var(--ink); }
           <label for="example">Example</label>
           <select id="example" aria-label="Choose an example">
             <option value="insert">Inserted section</option>
+            <option value="prose">Edited prose</option>
             <option value="missing">Deleted heading</option>
             <option value="mixed">Multiple links</option>
             <option value="ambiguous">Repeated paths</option>
@@ -366,10 +381,14 @@ footer code { margin-left: 6px; color: var(--ink); }
             </div>
           </section>
         </div>
+        <div id="prior" hidden>
+          <div class="bar"><label for="earlier"><svg aria-hidden="true"><use href="#link"/></svg>Earlier incoming links</label></div>
+          <textarea id="earlier" spellcheck="false" autocapitalize="off" autocomplete="off" rows="2" placeholder="Paste the earlier referring text"></textarea>
+        </div>
         <section class="editor source">
           <div class="bar">
-            <label for="links"><svg aria-hidden="true"><use href="#link"/></svg>Unchanged links</label>
-            <button class="file" data-input="links" aria-label="Open file with unchanged links"><svg aria-hidden="true"><use href="#upload"/></svg>Open file</button>
+            <label for="links"><svg aria-hidden="true"><use href="#link"/></svg>Incoming links</label>
+            <button class="file" data-input="links" aria-label="Open file with incoming links"><svg aria-hidden="true"><use href="#upload"/></svg>Open file</button>
           </div>
           <div class="surface">
             <div class="mirror" aria-hidden="true"></div>
@@ -401,26 +420,36 @@ footer code { margin-left: 6px; color: var(--ink); }
           <h3 id="destination"></h3>
           <div id="trace">
             <div class="stop old">
-              <div class="stop-label">Before <button class="line" id="was"></button></div>
+              <div class="stop-label">Before <button class="line" id="was"></button><code id="was-id"></code></div>
               <div class="path" id="original"></div>
             </div>
             <div class="stop now">
-              <div class="stop-label">After <button class="line" id="now"></button></div>
+              <div class="stop-label">After <button class="line" id="now"></button><code id="now-id"></code></div>
               <div class="path" id="current"></div>
             </div>
           </div>
           <div id="advice">
-            <div class="stop-label" id="fix-label">Suggested change <button class="line" id="fix-line"></button></div>
+            <div class="stop-label" id="fix-label">
+              <span id="change-label">Suggested change</span>
+              <button class="line" id="fix-line"></button>
+              <button id="copy-link"><svg aria-hidden="true"><use href="#copy"/></svg><span>Copy link</span></button>
+            </div>
             <p id="message"></p>
             <code id="diff"></code>
             <p id="reason"></p>
             <div class="actions">
-              <button id="copy-link"><svg aria-hidden="true"><use href="#copy"/></svg><span>Copy link</span></button>
+              <button id="apply"><svg aria-hidden="true"><use href="#check"/></svg>Apply &amp; verify</button>
+              <button id="undo" hidden><svg aria-hidden="true"><use href="#restore"/></svg>Undo fix</button>
               <button id="copy-review"><svg aria-hidden="true"><use href="#copy"/></svg><span>Copy review</span></button>
             </div>
             <div id="manual" hidden><label for="copy-text">Select and copy this text</label><textarea id="copy-text" readonly></textarea></div>
           </div>
         </div>
+        <div id="export" hidden>
+          <span id="progress"></span>
+          <button id="save" title="Download the entire incoming links draft"><svg aria-hidden="true"><use href="#download"/></svg>Export .md</button>
+        </div>
+        <p id="change-error" role="alert"></p>
         <p id="skipped"></p>
         <div class="sr" role="status" id="live"></div>
       </section>
@@ -431,6 +460,8 @@ footer code { margin-left: 6px; color: var(--ink); }
         <summary>How it works</summary>
         <p>Edit the drafts or open UTF-8 text files. Paste inline Markdown links from an unchanged page, or put one bare destination like <code>#setup-1</code> on each line. Use links to a single document. The preview compares every local fragment against these two drafts, regardless of file path.</p>
         <p>Each <code>#</code> heading gets an approximate GitHub-style ID. Repeated headings receive suffixes in document order. A suggested change requires a unique match for the full original heading path. Select a line number in the review to inspect that heading.</p>
+        <p><strong>Apply &amp; verify</strong> changes only the selected occurrence in Incoming links. Inkdiff checks that the new ID in After reaches the original heading path in Before. Select the corrected link to undo that fix. Editing the link yourself clears its undo record. <strong>Export .md</strong> downloads the entire incoming draft as UTF-8 with LF line endings, including any unresolved links. Your files stay untouched.</p>
+        <p>Choose <strong>Edited prose</strong> to compare two versions of the text linking to the document. A unique inline link on an edited line gets a suggestion for review. Applying a fix requires a matching source line.</p>
         <p>This preview skips external URLs and fenced code. Use the <a href="https://github.com/charlielogic66/inkdiff#check-the-links-a-branch-broke">CLI</a> for path checks, reference links, HTML and repository comparisons. Complex formatting and generated anchors may give different results. Each input accepts up to 100,000 characters, with up to 2,500 headings per draft and 500 links.</p>
       </details>
     </div>
@@ -439,6 +470,7 @@ footer code { margin-left: 6px; color: var(--ink); }
       <h2>Example reports</h2>
       <div class="reports">
         <a href="./retargeted.html"><svg aria-hidden="true"><use href="#turn"/></svg>Retargeted links<svg aria-hidden="true"><use href="#open"/></svg></a>
+        <a href="./edited-context.html"><svg aria-hidden="true"><use href="#edit"/></svg>Edited prose<svg aria-hidden="true"><use href="#open"/></svg></a>
         <a href="./links.html"><svg aria-hidden="true"><use href="#link"/></svg>Broken links<svg aria-hidden="true"><use href="#open"/></svg></a>
         <a href="./git-review.html"><svg aria-hidden="true"><use href="#branch"/></svg>Git review<svg aria-hidden="true"><use href="#open"/></svg></a>
         <a href="./inkdiff.html"><svg aria-hidden="true"><use href="#compare"/></svg>Document diff<svg aria-hidden="true"><use href="#open"/></svg></a>
@@ -615,7 +647,7 @@ const InkAnchor = (() => {
     return 'retargeted';
   }
 
-  function compare(before, after, links) {
+  function compare(before, after, links, fixes = null) {
     // Bound work for live updates. Reject over-limit input, never truncate it.
     if (Math.max(before.length, after.length, links.length) > 100000) {
       throw new Error('Use up to 100,000 characters in each editor.');
@@ -624,6 +656,12 @@ const InkAnchor = (() => {
     const left = outline(before, root, 'before');
     const right = outline(after, root, 'after');
     const results = [];
+    const starts = [0];
+    if (fixes) {
+      for (let i = 0; i < links.length; i++) {
+        if (links[i] === '\n') starts.push(i + 1);
+      }
+    }
     let skipped = 0;
     for (const link of occurrences(links)) {
       if (results.length + skipped >= 500) throw new Error('Use up to 500 links per comparison.');
@@ -633,21 +671,147 @@ const InkAnchor = (() => {
         continue;
       }
       const {line, start, text, destination, offset} = link;
-      const old = left.byId.get(id);
+      const position = fixes ? starts[line - 1] + start : null;
+      const fix = fixes?.get(position);
+      // Keep the old fragment on the left. Looking up the new ID in both
+      // drafts can turn a successful correction into a second false warning.
+      const old = left.byId.get(fix ? fix.originalId : id);
       const current = right.byId.get(id);
-      const status = assess(old, current, right.byId);
+      let status = assess(old, current, right.byId);
+      if (fix) {
+        const verified = fix.updated === text && status === 'unchanged' &&
+          !old.custom && !current.custom && old.heading.path.length === fix.path.length &&
+          old.heading.path.every((part, i) => part === fix.path[i]);
+        status = verified ? 'verified' : 'stale';
+      }
       const suggested = status === 'retargeted' ? old.node.after.heading : null;
       const replacement = suggested
         ? text.slice(0, offset + destination.indexOf('#') + 1) +
           encodeURIComponent(suggested.id) + text.slice(offset + destination.length)
         : null;
       results.push({line, start, text, destination, before: old?.heading || null,
-        after: current?.heading || null, suggested, replacement, status});
+        after: current?.heading || null, suggested, replacement, status,
+        ...(fixes ? {position, fix} : {})});
     }
     return {before: left.headings, after: right.headings, results, skipped};
   }
 
-  return {compare};
+  function counts(items) {
+    const tally = new Map();
+    for (const item of items) tally.set(item, (tally.get(item) || 0) + 1);
+    return tally;
+  }
+
+  // Optional earlier referring text. Only a literal plain inline link that
+  // occurs once on each side can survive an edit to its surrounding prose.
+  function sourceChecks(rows, earlier, incoming) {
+    const compareSource = text => {
+      const lines = text.split('\n');
+      const uses = compare('', '', text).results;
+      return {
+        lines, uses, tokens: counts(uses.map(row => row.text)),
+        occurrences: counts(uses.map(row => lines[row.line - 1]))
+      };
+    };
+    const base = compareSource(earlier);
+    const head = compareSource(incoming);
+    for (const [i, row] of rows.entries()) {
+      if (row.status !== 'retargeted' && row.status !== 'verified') continue;
+      const line = head.lines[row.line - 1];
+      const token = row.fix?.original || row.text;
+      const aligned = head.uses[i]?.text === token && head.uses[i].line === row.line;
+      if (aligned && base.occurrences.get(line) === head.occurrences.get(line)) continue;
+      const plain = /^\[[^\[\]\\]*\]\([^\s<>()\\]+\)$/.test(token);
+      if (row.fix) row.status = 'stale';
+      else if (aligned && plain && base.tokens.get(token) === 1 && head.tokens.get(token) === 1) {
+        row.status = 'review';
+      } else {
+        row.status = 'unmatched';
+        row.suggested = null;
+      }
+      row.replacement = null;
+    }
+  }
+
+  class LinksDraft {
+    constructor(text) {
+      this.text = text.replace(/\r\n?/g, '\n');
+      this.fixes = new Map();
+    }
+
+    compare(before, after, earlier = null) {
+      const report = compare(before, after, this.text, this.fixes);
+      if (earlier !== null) {
+        // Compare the incoming prose before our own substitutions. Otherwise
+        // repairing one link could disqualify its neighbor on the same line.
+        const pieces = [];
+        let start = 0;
+        for (const [position, fix] of [...this.fixes].sort(([a], [b]) => a - b)) {
+          pieces.push(this.text.slice(start, position), fix.original);
+          start = position + fix.updated.length;
+        }
+        pieces.push(this.text.slice(start));
+        sourceChecks(report.results, earlier, pieces.join(''));
+      }
+      return report;
+    }
+
+    // Preserve precise offsets across edits outside a corrected occurrence.
+    // If an edit touches it, retire its undo record instead of overwriting
+    // the user's new text. Never relocate an undo by searching for a label.
+    edit(text, start, end) {
+      text = text.replace(/\r\n?/g, '\n');
+      if (start === undefined) {
+        if (text === this.text) return this;
+        const limit = Math.min(text.length, this.text.length);
+        let prefix = 0, suffix = 0;
+        while (prefix < limit && text[prefix] === this.text[prefix]) prefix++;
+        while (suffix < limit && text.at(-1 - suffix) === this.text.at(-1 - suffix)) suffix++;
+        // A repeated run can belong to either side of a deletion. Keep only
+        // the part guaranteed to be unchanged under both interpretations.
+        start = Math.min(prefix, limit - suffix);
+        end = this.text.length - Math.min(suffix, limit - prefix);
+      }
+      const next = new LinksDraft(text);
+      const shift = next.text.length - this.text.length;
+      for (const [position, fix] of this.fixes) {
+        if (position + fix.updated.length <= start) next.fixes.set(position, fix);
+        else if (position >= end) next.fixes.set(position + shift, fix);
+      }
+      return next;
+    }
+
+    // Both operations return a new draft. Failure leaves the editor untouched.
+    change(before, after, index, selected, earlier = null) {
+      const report = this.compare(before, after, earlier);
+      const link = report.results[index];
+      if (!link || link.text !== selected.text || link.position !== selected.position ||
+          link.fix !== selected.fix || link.replacement !== selected.replacement ||
+          (!link.fix && link.status !== 'retargeted')) {
+        throw new Error('This link changed. Review it again before editing.');
+      }
+      const {position, text, fix} = link;
+      const updated = fix ? fix.original : link.replacement;
+      const end = position + text.length;
+      if (this.text.slice(position, end) !== text || (fix && text !== fix.updated)) {
+        throw new Error('The selected text changed. No edit was made.');
+      }
+      const next = this.edit(this.text.slice(0, position) + updated + this.text.slice(end), position, end);
+      if (!fix) {
+        next.fixes.set(position, {
+          original: text, updated, originalId: link.before.id, path: link.before.path
+        });
+      }
+      const checked = next.compare(before, after, earlier).results;
+      if (checked.length !== report.results.length || checked[index]?.text !== updated ||
+          checked[index]?.position !== position || (!fix && checked[index].status !== 'verified')) {
+        throw new Error('The change could not be verified. No edit was made.');
+      }
+      return next;
+    }
+  }
+
+  return {compare, LinksDraft};
 })();
 
 if (typeof module !== 'undefined') module.exports = InkAnchor;
@@ -662,6 +826,7 @@ if (typeof module !== 'undefined') module.exports = InkAnchor;
   const mac = '[macOS setup](guide.md#setup-1)';
   const examples = {
     insert: [original, revised, mac],
+    prose: [original, revised, 'Before downloading, see ' + mac + ' for prerequisites.', mac],
     missing: [original, original.replace('### Setup\nOpen Installer.pkg.', '### First run\nOpen Installer.pkg.'), mac],
     mixed: [original, revised, [mac, '[Linux setup](guide.md#setup)', '[macOS](guide.md#macos)', '[Help](guide.md#help)'].join('\n')],
     ambiguous: [original, revised + '\n\n## macOS\n### Setup\nUse the package manager.', mac],
@@ -671,6 +836,10 @@ if (typeof module !== 'undefined') module.exports = InkAnchor;
 
   const labels = {
     retargeted: ['Retargeted', 'turn', ''],
+    review: ['Review only', 'warn', 'The surrounding text changed. Check whether the writer still intended the original section.'],
+    unmatched: ['Needs review', 'warn', 'The earlier text has no unique, unchanged inline match. Check the intended destination manually.'],
+    verified: ['Fix verified', 'check', 'The new link reaches the original heading path.'],
+    stale: ['Recheck fix', 'warn', 'The drafts changed. Inkdiff can no longer verify this correction. Undo it or check the link manually.'],
     missing: ['Broken link', 'warn', 'This heading ID disappeared in the revised draft. Check whether the section was removed or renamed.'],
     existing: ['Already broken', 'warn', 'Neither draft has this heading ID. Check the spelling of the fragment and the target file.'],
     fixed: ['Now resolves', 'check', 'Only the revised draft has this heading ID. Check that this is the section you intended.'],
@@ -682,7 +851,9 @@ if (typeof module !== 'undefined') module.exports = InkAnchor;
   let comparison;
   let finding;
   let pending = '';
-  let drafts = [...examples.custom];
+  // Examples and the user's drafts have independent, in-memory histories.
+  const sessions = new Map();
+  let session;
   const example = $('#example');
   const introduction = $('.intro p').textContent;
   const inputs = Object.fromEntries(fields.map(id => [id, $('#' + id)]));
@@ -705,10 +876,11 @@ if (typeof module !== 'undefined') module.exports = InkAnchor;
       this.headings = new Map(comparison?.[this.id]?.map(heading => [heading.line, heading]));
       this.marks = new Map();
       if (finding) {
-        if (this.id === 'links') this.marks.set(finding.line, 'focused');
+        const verified = finding.status === 'verified';
+        if (this.id === 'links') this.marks.set(finding.line, verified ? 'new' : 'focused');
         if (this.id === 'before' && finding.before) this.marks.set(finding.before.line, 'old');
         if (this.id === 'after') {
-          if (finding.after) this.marks.set(finding.after.line, 'now');
+          if (finding.after) this.marks.set(finding.after.line, verified ? 'new' : 'now');
           if (finding.suggested) this.marks.set(finding.suggested.line, 'new');
         }
       }
@@ -819,6 +991,15 @@ if (typeof module !== 'undefined') module.exports = InkAnchor;
     for (const editor of Object.values(editors)) editor.update();
     $('#manual').hidden = true;
     $('#manual textarea').value = '';
+    $('#change-error').textContent = '';
+    const verifiedCount = comparison?.results.filter(row => row.status === 'verified').length || 0;
+    const pendingCount = comparison?.results.filter(row =>
+      !['unchanged', 'verified', 'fixed'].includes(row.status)).length || 0;
+    $('#export').hidden = !session.links.text || (!session.editedLinks && !session.links.fixes.size);
+    $('#progress').textContent = session.links.fixes.size
+      ? verifiedCount + (verifiedCount === 1 ? ' fix verified' : ' fixes verified') +
+        (pendingCount ? ' · ' + pendingCount + ' to review' : '')
+      : 'Incoming links draft';
     $('#single').hidden = count > 1;
     $('#single').textContent = count === 1 ? '1 link' : '0 links';
     $('.pager').hidden = count <= 1;
@@ -834,13 +1015,13 @@ if (typeof module !== 'undefined') module.exports = InkAnchor;
       const title = pending || 'Add a local link';
       $('#empty h3').textContent = title;
       $('#empty p').textContent = pending
-        ? 'Edit the drafts and the unchanged links to update this review.'
-        : 'Paste a link like [Setup](guide.md#setup) or a fragment like #setup in the unchanged links field.';
+        ? 'Edit the drafts and incoming links to update this review.'
+        : 'Paste a link like [Setup](guide.md#setup) or a fragment like #setup in Incoming links.';
       $('#live').textContent = title;
       return;
     }
 
-    const {status, before, after, suggested, destination} = finding;
+    const {status, before, after, suggested, destination, fix} = finding;
     const [state, icon, message] = labels[status];
     $('#jump').textContent = state + ' · See link review ↑';
     $('#review').dataset.state = status;
@@ -854,16 +1035,26 @@ if (typeof module !== 'undefined') module.exports = InkAnchor;
     showPath('#current', after);
     jump('#was', before, 'before');
     jump('#now', after, 'after');
+    $('#was-id').textContent = fix ? '#' + fix.originalId : '';
+    $('#now-id').textContent = fix ? destination.slice(hash) : '';
     jump('#fix-line', suggested, 'after');
-    $('#fix-label').hidden = $('#copy-link').hidden = $('#diff').hidden = !suggested;
+    $('#apply').hidden = status !== 'retargeted';
+    $('#undo').hidden = !fix;
+    const verified = status === 'verified';
+    $('#fix-label').hidden = $('#diff').hidden = !suggested && !verified;
+    $('#copy-link').hidden = !finding.replacement && !verified;
+    $('#change-label').textContent = verified ? 'Corrected link' : 'Suggested change';
     $('#message').textContent = message;
-    $('#message').hidden = !!suggested;
-    $('#reason').hidden = !suggested;
+    $('#message').hidden = !!suggested || verified;
+    $('#reason').hidden = !suggested && !verified;
     if (suggested) {
       const replacement = document.createElement('strong');
       replacement.textContent = '#' + encodeURIComponent(suggested.id);
       $('#diff').replaceChildren(destination.slice(0, hash), replacement);
-      $('#reason').textContent = 'This restores the original destination.';
+      $('#reason').textContent = status === 'review' ? message : 'Try this change in Incoming links.';
+    } else if (verified) {
+      $('#diff').textContent = finding.text;
+      $('#reason').textContent = message;
     }
     $('#live').textContent = state + ' · ' + destination +
       (suggested ? ' · Suggested change ' + $('#diff').textContent : '');
@@ -874,10 +1065,10 @@ if (typeof module !== 'undefined') module.exports = InkAnchor;
     comparison = null;
     const missing = fields.find(field => !inputs[field].value.trim());
     if (missing) {
-      pending = {before: 'Add the original draft', after: 'Add the revised draft', links: 'Add an unchanged link'}[missing];
+      pending = {before: 'Add the original draft', after: 'Add the revised draft', links: 'Add an incoming link'}[missing];
     } else {
       try {
-        comparison = InkAnchor.compare(...fields.map(field => inputs[field].value));
+        comparison = session.links.compare(inputs.before.value, inputs.after.value, session.earlier);
       } catch (error) {
         pending = error.message;
       }
@@ -916,7 +1107,7 @@ if (typeof module !== 'undefined') module.exports = InkAnchor;
 
   function showControls() {
     const custom = example.value === 'custom';
-    $('.intro p').textContent = custom
+    $('.intro p').textContent = custom || session.edited
       ? 'Use # headings and links to one document. File paths are ignored.'
       : introduction;
     $('.select label').textContent = custom ? 'Input' : 'Example';
@@ -925,34 +1116,84 @@ if (typeof module !== 'undefined') module.exports = InkAnchor;
   }
 
   function load(name) {
+    if (session) session.selected = selected;
+    if (!sessions.has(name)) {
+      const [before, after, links, earlier = null] = examples[name];
+      sessions.set(name, {before, after, links: new InkAnchor.LinksDraft(links), earlier, selected: 0});
+    }
+    session = sessions.get(name);
+    $('#prior').hidden = session.earlier === null;
+    $('#earlier').value = session.earlier || '';
     example.value = name;
     showControls();
     $('#file-error').textContent = '';
-    const values = name === 'custom' ? drafts : examples[name];
-    fields.forEach((field, index) => {
-      inputs[field].value = values[index];
+    fields.forEach(field => {
+      inputs[field].value = field === 'links' ? session.links.text : session[field];
       inputs[field].scrollTop = inputs[field].scrollLeft = 0;
     });
-    selected = 0;
+    selected = session.selected;
     compare();
+    if (finding) editors.links.reveal(finding.line);
   }
 
-  function edited(field) {
+  function edited(field, fromFile = false) {
     $('#file-error').textContent = '';
-    example.value = 'custom';
-    drafts = fields.map(field => inputs[field].value);
+    session.edited = true;
+    if (field === 'links') {
+      session.editedLinks = true;
+      session.links = fromFile ? new InkAnchor.LinksDraft(inputs.links.value) : session.links.edit(inputs.links.value);
+    } else {
+      session[field] = inputs[field].value;
+    }
     showControls();
     compare();
     if (field === 'links') atCursor();
   }
 
   for (const field of fields) inputs[field].addEventListener('input', () => edited(field));
+  $('#earlier').oninput = event => {
+    session.earlier = event.target.value;
+    compare();
+  };
   example.addEventListener('change', () => load(example.value));
   $('#custom').onclick = () => {
     load('custom');
     inputs.before.focus();
   };
   $('#reset').onclick = () => load('insert');
+
+  function changeLink() {
+    try {
+      if (!finding || inputs.links.value !== session.links.text ||
+          inputs.before.value !== session.before || inputs.after.value !== session.after ||
+          (session.earlier !== null && $('#earlier').value !== session.earlier)) {
+        throw new Error('The editor changed. Review the latest text first.');
+      }
+      const updated = session.links.change(session.before, session.after, selected, finding, session.earlier);
+      const undoing = !!finding.fix;
+      const source = inputs.links;
+      const top = source.scrollTop;
+      source.value = updated.text;
+      source.scrollTop = top;
+      session.links = updated;
+      compare();
+      editors.links.reveal(finding.line);
+      if (finding.after) editors.after.reveal(finding.after.line);
+      const followup = undoing ? $('#apply') : $('#undo');
+      (followup.hidden ? $('#review') : followup).focus({preventScroll: true});
+    } catch (error) {
+      $('#change-error').textContent = error.message;
+    }
+  }
+
+  $('#apply').onclick = $('#undo').onclick = changeLink;
+  $('#save').onclick = () => {
+    const download = document.createElement('a');
+    download.href = URL.createObjectURL(new Blob([inputs.links.value], {type: 'text/markdown;charset=utf-8'}));
+    download.download = 'inkdiff-links.md';
+    download.click();
+    setTimeout(() => URL.revokeObjectURL(download.href), 5000);
+  };
 
   for (const button of document.querySelectorAll('.file')) {
     button.onclick = () => {
@@ -962,18 +1203,23 @@ if (typeof module !== 'undefined') module.exports = InkAnchor;
       input.onchange = async () => {
         const file = input.files[0];
         if (!file) return;
+        const target = session;
+        const field = button.dataset.input;
+        const prior = inputs[field].value;
         try {
           const message = 'Choose a text file with up to 100,000 characters.';
           if (file.size > 400000) throw new Error(message);
           const contents = new TextDecoder('utf-8', {fatal: true}).decode(await file.arrayBuffer());
           if (contents.length > 100000) throw new Error(message);
           if (contents.includes('\0')) throw new Error('Choose a UTF-8 text file.');
-          const field = button.dataset.input;
+          if (target !== session || inputs[field].value !== prior) {
+            throw new Error('The draft changed while reading the file. Open it again to replace the current text.');
+          }
           inputs[field].value = contents;
           inputs[field].scrollTop = inputs[field].scrollLeft = 0;
           inputs[field].setSelectionRange(0, 0);
           if (field === 'links') selected = 0;
-          edited(field);
+          edited(field, true);
         } catch (error) {
           $('#file-error').textContent = error instanceof TypeError ? 'Choose a UTF-8 text file.' : error.message;
         }
@@ -991,6 +1237,7 @@ if (typeof module !== 'undefined') module.exports = InkAnchor;
       'After — ' + describe(after),
       replacement ? 'Suggested change — ' + replacement : labels[status][2]
     ];
+    if (status === 'review') lines.push('Candidate — ' + $('#diff').textContent);
     // Indent as a literal Markdown block when pasted into a review.
     return lines.map(line => '    ' + line).join('\n');
   }
@@ -1013,7 +1260,7 @@ if (typeof module !== 'undefined') module.exports = InkAnchor;
       $('#copy-text').select();
     }
   }
-  $('#copy-link').onclick = event => copy(event.currentTarget, finding.replacement);
+  $('#copy-link').onclick = event => copy(event.currentTarget, finding.replacement || finding.text);
   $('#copy-review').onclick = event => copy(event.currentTarget, reviewText());
   load('insert');
 })();
