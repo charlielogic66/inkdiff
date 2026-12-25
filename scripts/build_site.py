@@ -1,5 +1,7 @@
 """Prepare a static playground and four self-contained example reports."""
 import argparse
+import base64
+import hashlib
 from pathlib import Path
 import shutil
 import subprocess
@@ -28,11 +30,47 @@ def example_manual():
     return [("Write the field manual", first), ("Revise visitor instructions", changes)]
 
 
+def write_playground(output):
+    """Inline trusted local assets so a partial asset outage cannot break the UI."""
+    web = ROOT / "web"
+    html = (web / "index.html").read_text(encoding="utf-8")
+
+    def insert(tag, content):
+        nonlocal html
+        if html.count(tag) != 1:
+            raise ValueError(f"Missing or duplicated template marker {tag}")
+        html = html.replace(tag, content)
+
+    def digest(text):
+        value = hashlib.sha256(text.encode("utf-8")).digest()
+        return "'sha256-" + base64.b64encode(value).decode("ascii") + "'"
+
+    css = (web / "playground.css").read_text(encoding="utf-8")
+    if "</style" in css.lower():
+        raise ValueError("Unsafe style end tag")
+    insert('<link rel="stylesheet" href="./playground.css">', f"<style>{css}</style>")
+    insert("style-src 'self'", "style-src " + digest(css))
+
+    # Preserve classic script boundaries and run only after the DOM exists.
+    scripts, hashes = [], []
+    for file in ("anchor.js", "playground.js"):
+        script = (web / file).read_text(encoding="utf-8")
+        if "</script" in script.lower():
+            raise ValueError(f"Unsafe script end tag in {file}")
+        insert(f'<script defer src="./{file}"></script>', "")
+        scripts.append(f"<script>{script}</script>")
+        hashes.append(digest(script))
+    insert("script-src 'self'", "script-src " + " ".join(hashes))
+    insert("</body>", "\n".join(scripts) + "\n</body>")
+    if "<script defer src=" in html or '<link rel="stylesheet"' in html:
+        raise ValueError("Unbundled asset in the playground")
+    output.write_text(html, encoding="utf-8", newline="\n")
+
+
 def site(destination):
     destination = destination.resolve()
     destination.mkdir(parents=True)
-    for file in ("index.html", "playground.css", "anchor.js", "playground.js"):
-        shutil.copyfile(ROOT / "web" / file, destination / file)
+    write_playground(destination / "index.html")
     shutil.copyfile(ROOT / "LICENSE", destination / "LICENSE.txt")
     (destination / ".nojekyll").touch()
     for file, options in (

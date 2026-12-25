@@ -17,7 +17,7 @@ python3 scripts/demo_links.py --retargeted -f text
 python3 scripts/demo_links.py --retargeted -f patch
 ```
 
-Run `python3 scripts/build_site.py dist/site` with a new destination to rebuild the static playground and all four offline reports. This needs Python and Git. The fictional commit pairs live only in temporary directories.
+Run `python3 scripts/build_site.py dist/site` with a new destination to rebuild a single-file playground and all four offline reports. This needs Python and Git. The fictional commit pairs live only in temporary directories.
 
 **[v0.4.0](https://github.com/charlielogic66/inkdiff/releases/tag/v0.4.0)** · [Retargeted links](https://github.com/charlielogic66/inkdiff/releases/download/v0.4.0/retargeted.html) · [Link review](https://github.com/charlielogic66/inkdiff/releases/download/v0.4.0/links.html) · [Git review](https://github.com/charlielogic66/inkdiff/releases/download/v0.4.0/git-review.html) · [Single-document review](https://github.com/charlielogic66/inkdiff/releases/download/v0.4.0/inkdiff.html) · [Python wheel](https://github.com/charlielogic66/inkdiff/releases/download/v0.4.0/inkdiff-0.4.0-py3-none-any.whl)
 
