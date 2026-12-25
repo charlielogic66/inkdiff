@@ -1,0 +1,170 @@
+{
+  "inkdiff_version": "0.4.0",
+  "projects": {
+    "mdbook": {
+      "controlled": {
+        "all_retargeted": 3,
+        "batches": 1,
+        "correct_suggestion": 2,
+        "detected": 2,
+        "edited_line": 0,
+        "headings": 2,
+        "links": 2,
+        "new_broken": 0,
+        "patched": 2,
+        "remaining": 1,
+        "review_only": 1,
+        "same-parent": 0,
+        "sources": 1,
+        "targets": 2,
+        "unrelated": 0,
+        "verified_positions": 3
+      },
+      "intervals": [
+        {
+          "after_excluded": 0,
+          "after_files": 162,
+          "after_links": 157,
+          "base": "v0.4.40",
+          "before_excluded": 0,
+          "before_files": 89,
+          "before_links": 167,
+          "existing": 8,
+          "fixed": 65,
+          "head": "v0.4.52",
+          "new": 21,
+          "retargeted": 0
+        }
+      ],
+      "versions": {
+        "v0.4.40": "94b922d27aea47183ebf270e2f6f32561d960852",
+        "v0.4.52": "f6dd0a4a13dfbf02a31ad8494e671fcddf832e48"
+      }
+    },
+    "mkdocs": {
+      "controlled": {
+        "all_retargeted": 20,
+        "batches": 2,
+        "correct_suggestion": 6,
+        "detected": 6,
+        "edited_line": 0,
+        "headings": 5,
+        "links": 6,
+        "new_broken": 0,
+        "patched": 6,
+        "remaining": 8,
+        "review_only": 8,
+        "same-parent": 0,
+        "sources": 3,
+        "targets": 3,
+        "unrelated": 0,
+        "verified_positions": 20
+      },
+      "intervals": [
+        {
+          "after_excluded": 0,
+          "after_files": 37,
+          "after_links": 332,
+          "base": "1.4.3",
+          "before_excluded": 0,
+          "before_files": 37,
+          "before_links": 310,
+          "existing": 38,
+          "fixed": 4,
+          "head": "1.5.3",
+          "new": 1,
+          "retargeted": 0
+        },
+        {
+          "after_excluded": 0,
+          "after_files": 37,
+          "after_links": 329,
+          "base": "1.5.3",
+          "before_excluded": 0,
+          "before_files": 37,
+          "before_links": 332,
+          "existing": 21,
+          "fixed": 18,
+          "head": "1.6.1",
+          "new": 7,
+          "retargeted": 0
+        }
+      ],
+      "versions": {
+        "1.4.3": "3d1b0113c2e3785c59f263c1bff9a76382dc883e",
+        "1.5.3": "00b648f0884244a139f034554b59a032113176f6",
+        "1.6.1": "bb7e8b62185b11d9f59bb7f50b13c15134f62f8a"
+      }
+    },
+    "uv": {
+      "controlled": {
+        "all_retargeted": 141,
+        "batches": 3,
+        "correct_suggestion": 64,
+        "detected": 64,
+        "edited_line": 0,
+        "headings": 45,
+        "links": 64,
+        "new_broken": 0,
+        "patched": 64,
+        "remaining": 44,
+        "review_only": 44,
+        "same-parent": 0,
+        "sources": 33,
+        "targets": 19,
+        "unrelated": 0,
+        "verified_positions": 141
+      },
+      "intervals": [
+        {
+          "after_excluded": 0,
+          "after_files": 96,
+          "after_links": 1953,
+          "base": "0.6.0",
+          "before_excluded": 0,
+          "before_files": 88,
+          "before_links": 495,
+          "existing": 2,
+          "fixed": 1,
+          "head": "0.7.0",
+          "new": 2,
+          "retargeted": 0
+        },
+        {
+          "after_excluded": 0,
+          "after_files": 99,
+          "after_links": 2093,
+          "base": "0.7.0",
+          "before_excluded": 0,
+          "before_files": 96,
+          "before_links": 1953,
+          "existing": 4,
+          "fixed": 0,
+          "head": "0.8.0",
+          "new": 1,
+          "retargeted": 0
+        },
+        {
+          "after_excluded": 0,
+          "after_files": 111,
+          "after_links": 2289,
+          "base": "0.8.0",
+          "before_excluded": 0,
+          "before_files": 99,
+          "before_links": 2093,
+          "existing": 4,
+          "fixed": 1,
+          "head": "0.9.0",
+          "new": 1,
+          "retargeted": 0
+        }
+      ],
+      "versions": {
+        "0.6.0": "591f38c25e577d29bb4fd0dde7cdb614f3129bfc",
+        "0.7.0": "62bca8c34ca5bd192dffc923552e80056588e05b",
+        "0.8.0": "0b23572941e271086485227f7c2b5c440062660f",
+        "0.9.0": "39b6886536b20a239453b9abce590bbadd99a314"
+      }
+    }
+  }
+}
