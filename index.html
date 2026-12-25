@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Compare two Markdown drafts in your browser. Catch links that still resolve but now land on a different heading, and copy a suggested fix.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+  <title>Inkdiff · Markdown link inspector</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='11' fill='%235949df'/%3E%3Cpath d='M12 10h9l-6 20H6zm13 0h9L19 30z' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./playground.css">
+  <script defer src="./anchor.js"></script>
+  <script defer src="./playground.js"></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="open" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="upload" viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></symbol>
+    <symbol id="edit" viewBox="0 0 24 24"><path d="m3 21 5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L4 16zM14 6l4 4"/></symbol>
+    <symbol id="doc" viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM13 2v7h7M8 13h8m-8 4h6"/></symbol>
+    <symbol id="link" viewBox="0 0 24 24"><path d="m10 13 4-4m-8 1-2 2a5 5 0 0 0 7 7l3-3a5 5 0 0 0 0-7m4 4 2-2a5 5 0 1 0-7-7l-3 3a5 5 0 0 0 0 7"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"/></symbol>
+    <symbol id="branch" viewBox="0 0 24 24"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><path d="M6 15V3m0 12c1-5 11-1 12-6"/></symbol>
+    <symbol id="compare" viewBox="0 0 24 24"><path d="M7 3v12m-5-6h10m0 8h10"/></symbol>
+    <symbol id="turn" viewBox="0 0 24 24"><path d="M3 18h3c6 0 6-12 12-12h3m-4-4 4 4-4 4M3 6h3c1.5 0 2.5.8 3.5 2M14 16c1 1.2 2 2 3.5 2H21m-4-4 4 4-4 4"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="warn" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/></symbol>
+    <symbol id="restore" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></symbol>
+    <symbol id="terminal" viewBox="0 0 24 24"><path d="m3 5 7 7-7 7m10 0h8"/></symbol>
+  </svg>
+
+  <header>
+    <nav class="wrap">
+      <a class="brand" href="#playground" aria-label="Inkdiff home">
+        <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="currentColor"/><path d="M12 10h9l-6 20H6zm13 0h9L19 30z" fill="white"/></svg>
+        Inkdiff
+      </a>
+      <a class="active" href="#playground" aria-current="page">Playground</a>
+      <a href="#reports">Reports</a>
+      <a class="github" href="https://github.com/charlielogic66/inkdiff">GitHub <svg aria-hidden="true"><use href="#open"/></svg></a>
+    </nav>
+  </header>
+
+  <main class="wrap" id="playground">
+    <div class="intro">
+      <div>
+        <h1>Markdown link inspector</h1>
+        <p>Catch links that still work but land in the wrong section.</p>
+      </div>
+      <div class="controls">
+        <div class="select">
+          <label for="example">Example</label>
+          <select id="example" aria-label="Choose an example">
+            <option value="insert">Inserted section</option>
+            <option value="missing">Deleted heading</option>
+            <option value="mixed">Multiple links</option>
+            <option value="ambiguous">Repeated paths</option>
+            <option value="stable">Body edit</option>
+            <option value="custom">Your drafts</option>
+          </select>
+          <svg aria-hidden="true"><use href="#down"/></svg>
+        </div>
+        <button id="custom"><svg aria-hidden="true"><use href="#edit"/></svg>Try your own</button>
+        <button id="reset" hidden><svg aria-hidden="true"><use href="#restore"/></svg>Show example</button>
+      </div>
+    </div>
+
+    <noscript>Enable JavaScript for the local comparison. You can also open the sample reports below.</noscript>
+    <div class="workspace">
+      <section class="editors" aria-label="Edit Markdown">
+        <div class="drafts">
+          <section class="editor">
+            <div class="bar">
+              <label for="before"><svg aria-hidden="true"><use href="#doc"/></svg>Before</label>
+              <button class="file" data-input="before" aria-label="Open before file"><svg aria-hidden="true"><use href="#upload"/></svg>Open file</button>
+            </div>
+            <div class="surface">
+              <div class="mirror" aria-hidden="true"></div>
+              <textarea id="before" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Paste the original Markdown"></textarea>
+            </div>
+          </section>
+          <section class="editor">
+            <div class="bar">
+              <label for="after"><svg aria-hidden="true"><use href="#doc"/></svg>After</label>
+              <button class="file" data-input="after" aria-label="Open after file"><svg aria-hidden="true"><use href="#upload"/></svg>Open file</button>
+            </div>
+            <div class="surface">
+              <div class="mirror" aria-hidden="true"></div>
+              <textarea id="after" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Paste the revised Markdown"></textarea>
+            </div>
+          </section>
+        </div>
+        <section class="editor source">
+          <div class="bar">
+            <label for="links"><svg aria-hidden="true"><use href="#link"/></svg>Unchanged links</label>
+            <button class="file" data-input="links" aria-label="Open file with unchanged links"><svg aria-hidden="true"><use href="#upload"/></svg>Open file</button>
+          </div>
+          <div class="surface">
+            <div class="mirror" aria-hidden="true"></div>
+            <textarea id="links" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="[Label](guide.md#heading)"></textarea>
+          </div>
+        </section>
+        <a id="jump" href="#review">See link review ↑</a>
+        <p id="file-error" role="alert"></p>
+      </section>
+
+      <section id="review" aria-labelledby="review-title" tabindex="-1">
+        <div class="review-header">
+          <h2 id="review-title">Link review</h2>
+          <span id="single"></span>
+          <div class="pager" hidden>
+            <button id="prev" aria-label="Previous link"><svg aria-hidden="true"><use href="#down"/></svg></button>
+            <label><span id="counter"></span><select id="pick" aria-label="Select a link"></select></label>
+            <button id="next" aria-label="Next link"><svg aria-hidden="true"><use href="#down"/></svg></button>
+          </div>
+        </div>
+        <div id="empty" hidden>
+          <svg aria-hidden="true"><use href="#link"/></svg>
+          <h3></h3>
+          <p></p>
+          <button id="begin">Edit Markdown</button>
+        </div>
+        <div id="finding" hidden>
+          <div class="status"><svg aria-hidden="true"><use id="status-icon" href="#turn"/></svg><span id="state"></span></div>
+          <h3 id="destination"></h3>
+          <div id="trace">
+            <div class="stop old">
+              <div class="stop-label">Before <button class="line" id="was"></button></div>
+              <div class="path" id="original"></div>
+            </div>
+            <div class="stop now">
+              <div class="stop-label">After <button class="line" id="now"></button></div>
+              <div class="path" id="current"></div>
+            </div>
+          </div>
+          <div id="advice">
+            <div class="stop-label" id="fix-label">Suggested change <button class="line" id="fix-line"></button></div>
+            <p id="message"></p>
+            <code id="diff"></code>
+            <p id="reason"></p>
+            <div class="actions">
+              <button id="copy-link"><svg aria-hidden="true"><use href="#copy"/></svg><span>Copy link</span></button>
+              <button id="copy-review"><svg aria-hidden="true"><use href="#copy"/></svg><span>Copy review</span></button>
+            </div>
+            <div id="manual" hidden><label for="copy-text">Select and copy this text</label><textarea id="copy-text" readonly></textarea></div>
+          </div>
+        </div>
+        <p id="skipped"></p>
+        <div class="sr" role="status" id="live"></div>
+      </section>
+    </div>
+    <div class="guide">
+      <span><svg aria-hidden="true"><use href="#lock"/></svg>Files stay in your browser</span>
+      <details>
+        <summary>How it works</summary>
+        <p>Edit the drafts or open UTF-8 text files. Paste inline Markdown links from an unchanged page, or put one bare destination like <code>#setup-1</code> on each line. Use links to a single document. The preview compares every local fragment against these two drafts, regardless of file path.</p>
+        <p>Each <code>#</code> heading gets an approximate GitHub-style ID. Repeated headings receive suffixes in document order. A suggested change requires a unique match for the full original heading path. Select a line number in the review to inspect that heading.</p>
+        <p>This preview skips external URLs and fenced code. Use the <a href="https://github.com/charlielogic66/inkdiff#check-the-links-a-branch-broke">CLI</a> for path checks, reference links, HTML and repository comparisons. Complex formatting and generated anchors may give different results. Each input accepts up to 100,000 characters, with up to 2,500 headings per draft and 500 links.</p>
+      </details>
+    </div>
+
+    <section id="reports">
+      <h2>Example reports</h2>
+      <div class="reports">
+        <a href="./retargeted.html"><svg aria-hidden="true"><use href="#turn"/></svg>Retargeted links<svg aria-hidden="true"><use href="#open"/></svg></a>
+        <a href="./links.html"><svg aria-hidden="true"><use href="#link"/></svg>Broken links<svg aria-hidden="true"><use href="#open"/></svg></a>
+        <a href="./git-review.html"><svg aria-hidden="true"><use href="#branch"/></svg>Git review<svg aria-hidden="true"><use href="#open"/></svg></a>
+        <a href="./inkdiff.html"><svg aria-hidden="true"><use href="#compare"/></svg>Document diff<svg aria-hidden="true"><use href="#open"/></svg></a>
+      </div>
+    </section>
+    <footer>
+      <span><svg aria-hidden="true"><use href="#terminal"/></svg>Check a repository <code>inkdiff --links HEAD^ HEAD</code></span>
+      <a href="https://github.com/charlielogic66/inkdiff">CLI guide <svg aria-hidden="true"><use href="#open"/></svg></a>
+    </footer>
+  </main>
+</body>
+</html>

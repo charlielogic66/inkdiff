@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'sha256-FDydncMQZYS+bKtrI50T9+EJqDHv1Pe1J9ZKkl5pNow='; script-src 'sha256-bhAk4vEm6i9oMGx4tpTShIVUY3/fBCgEEY687pkxsx0='">
+<title>Git review · Inkdiff</title>
+<style>
+:root{--paper:#f6f4ed;--card:#fffefa;--forest:#153f38;--ink:#242f2d;--muted:#626b65;--line:#d9dcd1;--mint:#d6efdf;--brick:#983d2b;--rose:#f9e0d6;--gold:#e6bd6c;--serif:Georgia,"Times New Roman",serif;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #bd7627;outline-offset:3px}
+[hidden],.js-only{display:none!important}
+.js .js-only:not([hidden]){display:flex!important}
+.wrap{width:min(1180px,92%);margin:auto}
+header{background:var(--forest);color:white}
+.bar,.brand,.actions,.hero,.metrics,.tools,.filters,.switch,.subline,.chips,.rowhead,.meta{display:flex;align-items:center}
+.bar,.hero,.tools,.subline{justify-content:space-between}
+.bar{height:66px}
+.brand{gap:9px;font:bold italic 30px var(--serif);letter-spacing:-1px}
+.brand svg{width:30px;color:var(--gold)}
+.actions{gap:22px;color:#c5d9d1;font-size:13px}
+.actions button{border:1px solid #ffffff55;color:white;border-radius:6px;padding:6px 12px}
+.actions button:hover{background:#ffffff20}
+.hero{padding:38px 0;gap:30px}
+.eyebrow,.sectionno,.rowhead,.kicker{font:600 11px/1.5 var(--mono);text-transform:uppercase;letter-spacing:1.6px}
+.hero>div:first-child{min-width:0;max-width:100%}
+.eyebrow{color:var(--brick)}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{font-family:var(--serif);color:var(--forest);font-weight:normal;overflow-wrap:anywhere}
+h1{font-size:clamp(36px,4.2vw,58px);letter-spacing:-.04em;line-height:1.09;margin:7px 0 13px}
+.files{font:13px/1.65 var(--mono);color:var(--muted);overflow-wrap:anywhere}
+.files span{margin:0 .5em}
+.metrics{gap:25px}
+.stat{border-left:1px solid #c8cec2;padding-left:20px;font-size:13px;color:var(--muted)}
+.stat b{font:38px/1.2 var(--serif);display:block;color:var(--forest)}
+.stat:nth-child(2) b{color:#15634d}.stat:nth-child(3) b{color:var(--brick)}
+.layout{border-top:1px solid #c7cfc2;display:grid;grid-template-columns:246px minmax(0,1fr);gap:36px;padding:26px 0 60px}
+aside{position:sticky;top:18px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;padding:4px}
+.subline{margin:2px 0 14px}
+.kicker{color:var(--forest)}
+#shown{font:12px var(--mono);color:var(--muted)}
+input{background:#fffefa80;width:100%;padding:9px 11px;border:1px solid #c9cfc4;border-radius:6px;font-size:14px}
+nav{margin-top:14px}
+nav a{display:flex;align-items:baseline;gap:11px;padding:10px 9px;color:#384c45;text-decoration:none;line-height:1.4;border-left:3px solid transparent;font-size:14px;overflow-wrap:anywhere}
+nav a span{font:12px var(--mono);color:var(--muted)}
+nav a:hover{background:#e9ebe1}
+nav a[aria-current=true]{border-left-color:var(--forest);color:var(--forest);background:#e1e9df;font-weight:600}
+aside p{margin-top:24px;border-top:1px solid var(--line);padding:18px 4px;color:var(--muted);font-size:13px}
+.tools,.filters,.switch,.chips,.rowhead,.meta{flex-wrap:wrap;gap:7px}
+.tools{margin:0 0 21px;gap:14px}
+.filters button,.switch button{padding:7px 12px;border-radius:6px;font-size:13px;font-weight:500;color:#475750}
+.filters button{border:1px solid #d0d5cb}
+.filters button span{font:12px var(--mono);opacity:.86;margin-left:4px}
+.filters button:hover,.switch button:hover{background:#e9ebe1}
+.filters button[aria-pressed=true]{background:var(--forest);border-color:var(--forest);color:white}
+.switch{border-radius:7px;background:#e6e7de;padding:3px;gap:0}
+.switch button{padding:5px 11px}
+.switch button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px #15281521;color:var(--forest)}
+article,.empty{background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 4px #32453204;margin-bottom:20px}
+.empty{padding:40px}
+.empty p{margin-top:8px;color:var(--muted)}
+.sectionhead{padding:24px 28px 22px}
+.meta{justify-content:space-between;margin-bottom:9px;color:var(--muted)}
+.sectionno{color:#53736b;overflow-wrap:anywhere;min-width:0}
+.line{font:12px var(--mono);color:var(--muted);text-transform:none;letter-spacing:0}
+h2{font-size:30px;letter-spacing:-.025em;line-height:1.2}
+.chips{margin-top:12px}
+.chips span{font-size:12px;color:#365953;background:#e4eee9;padding:3px 8px;border-radius:4px}
+.chips .added{color:#1b6245;background:var(--mint)}.chips .removed{color:var(--brick);background:var(--rose)}
+.block{border-top:1px solid #e2e4db;padding:19px 28px 21px}
+.rowhead{letter-spacing:1px;color:#686f66;margin-bottom:10px;gap:12px}
+.rowhead:before{content:"";width:8px;height:8px;border-radius:50%;background:#ba8332}
+.rowhead.added:before{background:#33865f}.rowhead.removed:before{background:#b8563e}.rowhead.moved:before{background:#537889}
+.rowhead .line{margin-left:auto}
+.diff{font:19px/1.72 var(--serif);overflow-wrap:anywhere;white-space:pre-wrap;unicode-bidi:plaintext}
+.diff.code{font:14px/1.65 var(--mono);background:#f1f2eb;padding:15px 18px;border-radius:6px}
+ins,del{padding:.06em .08em;border-radius:3px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+ins{background:var(--mint);color:#0a533b;text-decoration:none;border-bottom:1px solid #88bd99}
+del{background:var(--rose);color:var(--brick);text-decoration:line-through}
+del+ins{margin-left:.18em}
+.signal,.motion{margin-top:11px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.signal strong{font-weight:600;color:#80561f;margin-right:10px}.signal code{font:12px/1.6 var(--mono)}
+.motion{color:#476368}
+.split{display:none;grid-template-columns:1fr 1fr;gap:22px}
+.split .diff{min-width:0}
+.split .diff:before{display:block;font:11px/1.4 var(--mono);color:var(--muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:1px}
+.split .diff:first-child:before{content:"Before"}.split .diff:last-child:before{content:"After"}
+body[data-mode=split] .split{display:grid}
+body[data-mode=split] .inline{display:none}
+footer{padding:22px 0;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+@media(max-width:960px){.layout{grid-template-columns:200px minmax(0,1fr);gap:20px}.metrics{gap:16px}.stat{padding-left:12px}.hero{align-items:start;flex-direction:column;gap:22px}.stat:first-child{padding-left:0;border:0}.stat b{font-size:30px}}
+@media(max-width:720px){.layout{display:block;padding-top:15px}aside{position:static;max-height:none;margin-bottom:17px}nav{display:flex;overflow:auto}nav a{white-space:nowrap}.metrics{flex-wrap:wrap}aside p,.actions span{display:none}.hero{padding:25px 0}.sectionhead,.block{padding:17px}.filters button{padding:6px 8px}.diff{font-size:18px}.split{grid-template-columns:minmax(0,1fr)}.stat{font-size:12px}.metrics{gap:13px}.stat b{font-size:26px}.tools{margin-bottom:15px}}
+@media print{body{background:white}.wrap{width:100%}header,aside,.js .js-only:not([hidden]){display:none!important}.layout{display:block}.block,.sectionhead{break-inside:avoid}ins{text-decoration:underline}.hero{padding:0 0 18px}.diff{font-size:13pt}}
+
+.tree.layout{grid-template-columns:285px minmax(0,1fr);gap:30px}
+.tree nav a{display:block;line-height:1.45;white-space:normal}
+.tree nav small{display:block;margin-top:4px;font:12px var(--mono);color:var(--muted)}
+.tree nav b{display:inline-block;height:8px;width:8px;border-radius:50%;margin-right:6px}
+.added{--accent:#227055}.deleted{--accent:#a04431}.modified{--accent:#997020}.renamed{--accent:#486488}
+.tree nav b{background:var(--accent)}
+.tree nav a[aria-current=true]{border-left-color:var(--forest)}
+.tree .tools{gap:10px;align-items:center;justify-content:space-between}
+.tree .filters button{padding:7px 10px}
+.tree .filters button span{margin-left:2px}
+.tree .selection{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;justify-content:space-between;
+padding:16px 0 12px;border-top:1px solid #d1d5c8}
+.tree .selection strong{font:600 16px/1.45 var(--mono);overflow-wrap:anywhere;flex:1 1 250px;color:var(--forest)}
+.tree .selection .status{font-size:12px;font-weight:600;color:var(--accent);border:1px solid currentColor;
+padding:3px 8px;border-radius:5px}
+.tree .hint{font-size:13px;margin-bottom:16px;color:var(--muted);overflow-wrap:anywhere}
+.tree .check{display:flex;font-size:13px;gap:8px;align-items:center;cursor:pointer}
+.tree .check input{width:15px;height:15px;accent-color:var(--forest);flex:none}
+.tree .file{margin-bottom:34px}
+.tree article{margin-bottom:13px}
+.tree .sectionhead,.tree .block{padding:18px 23px}
+.tree .file:target .selection{border-top-color:var(--forest)}
+.tree #none{margin-top:15px}
+.tree #none button{padding:5px 0;color:var(--forest);text-decoration:underline}
+@media(max-width:960px){.tree.layout{grid-template-columns:220px minmax(0,1fr);gap:20px}}
+@media(max-width:720px){
+  .tree nav a{min-width:190px;max-width:210px;padding:8px}
+  .tree .sectionhead,.tree .block{padding:15px}
+  .tree .selection strong{font-size:14px;flex-basis:150px}
+  .tree .tools{margin-bottom:16px}
+  .tree .filters button{padding:6px 8px}
+}
+@media print{.tree .selection{break-after:avoid}.tree .hint{break-after:avoid}}
+</style>
+</head><body>
+<header><div class="wrap bar">
+  <div class="brand">
+    <svg viewBox="0 0 32 34" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 29 17 15M6 26 8 12 23 5 27 9 20 24Z"/><path d="M21 6 25 2 30 7 26 11M2 32H24"/><circle cx="16" cy="16" r="2.3" fill="currentColor"/></svg>Inkdiff
+  </div>
+  <div class="actions js-only"><span>J / K &nbsp; Files &nbsp; · &nbsp; / &nbsp; Search</span>
+    <button id="print">Print report</button></div>
+</div></header>
+<div class="wrap">
+
+    <div class="hero">
+      <div><div class="eyebrow">Git review &nbsp; / &nbsp; 5 files &nbsp; · &nbsp;
+        3 with editorial changes</div>
+        <h1>Documentation changes</h1>
+        <div class="files">4a8b04911625<span>→</span>e4ba397ff770</div>
+      </div>
+      <div class="metrics" aria-label="Git file changes"><div class="stat"><b>3</b>Modified</div><div class="stat"><b>1</b>Added</div><div class="stat"><b>0</b>Deleted</div><div class="stat"><b>1</b>Renamed</div></div>
+    </div>
+    <div class="layout tree">
+      <aside>
+        <div class="subline"><div class="kicker">Files</div><span id="shown" role="status">5</span></div>
+        <input class="js-only" id="search" type="search" aria-label="Search paths and changes" placeholder="Find a file or phrase…">
+        <nav aria-label="Markdown files"><a href="#file-1" title="README.md">README.md<small><b class="modified"></b>Modified · 1 section</small></a><a href="#file-2" title="docs/archive.md">docs/archive.md<small><b class="added"></b>Added · 1 section</small></a><a href="#file-3" title="docs/safety.md">docs/safety.md<small><b class="modified"></b>Modified · 0 sections</small></a><a href="#file-4" title="guide.md">guide.md<small><b class="modified"></b>Modified · 7 sections</small></a><a href="#file-5" title="station/contact.md → station/desk.md">station/desk.md<small><b class="renamed"></b>Renamed · 0 sections</small></a></nav>
+        <p>Filter counts refer to sections. Search matches file paths and text inside changed sections.</p>
+      </aside>
+      <main>
+        <div class="tools js-only">
+          <div class="filters" role="group" aria-label="Filter sections"><button data-filter="all" aria-pressed="true">All <span>9</span></button><button data-filter="structure" aria-pressed="false">Structure <span>7</span></button><button data-filter="numbers" aria-pressed="false">Numbers <span>2</span></button><button data-filter="links" aria-pressed="false">Links <span>2</span></button><button data-filter="code" aria-pressed="false">Code <span>1</span></button><button data-filter="policy" aria-pressed="false">Policy <span>1</span></button></div>
+          <div class="switch" role="group" aria-label="Comparison style">
+            <button data-view="inline" aria-pressed="true">Inline</button>
+            <button data-view="split" aria-pressed="false">Split</button>
+          </div>
+          <label class="check"><input type="checkbox" id="editorial">Only files with editorial changes</label>
+        </div>
+        <div id="none" class="empty" hidden><h2>No matching changes</h2>
+          <button id="clear">Clear all filters</button></div>
+        <section class="file" id="file-1"><div class="selection"><strong>README.md</strong><span class="status modified">Modified</span></div><p class="hint"><span class="shown">1 of 1</span> section · 1 block across the file</p>
+    <article id="section-1" data-tags="policy">
+      <div class="sectionhead">
+        <div class="meta"><span class="sectionno">§ 01</span><span class="line">L1 → L1</span></div>
+        <h2>Field station</h2>
+      </div>
+      
+    <div class="block">
+      <div class="rowhead edited">edited paragraph <span class="line">L3 → L3</span></div>
+      <div class="inline diff">Visitors <del>may</del><ins>must not</ins> bring <del>one</del><ins>an</ins> observer.</div>
+      <div class="split"><div class="diff">Visitors <del>may</del> bring <del>one</del> observer.</div>
+        <div class="diff">Visitors <ins>must not</ins> bring <ins>an</ins> observer.</div></div>
+      <p class="signal"><strong>Policy</strong><code>may → must, not</code></p>
+    </div>
+    </article></section><section class="file" id="file-2"><div class="selection"><strong>docs/archive.md</strong><span class="status added">Added</span></div><p class="hint"><span class="shown">1 of 1</span> section · 1 block across the file</p>
+    <article id="section-2" data-tags="structure">
+      <div class="sectionhead">
+        <div class="meta"><span class="sectionno">§ 02</span><span class="line">— → L1</span></div>
+        <h2>Archive</h2><div class="chips"><span class="added">Added</span></div>
+      </div>
+      
+    <div class="block">
+      <div class="rowhead added">added paragraph <span class="line">— → L3</span></div>
+      <div class="inline diff"><ins>Return signed logs to the station desk.</ins></div>
+      <div class="split"><div class="diff"></div>
+        <div class="diff"><ins>Return signed logs to the station desk.</ins></div></div>
+      
+    </div>
+    </article></section><section class="file" id="file-3"><div class="selection"><strong>docs/safety.md</strong><span class="status modified">Modified</span></div><p class="hint">No editorial changes. The normalized sections and blocks match.</p></section><section class="file" id="file-4"><div class="selection"><strong>guide.md</strong><span class="status modified">Modified</span></div><p class="hint"><span class="shown">7 of 7</span> sections · 10 blocks across the file</p>
+    <article id="section-3" data-tags="links numbers">
+      <div class="sectionhead">
+        <div class="meta"><span class="sectionno">§ 03 · Tidepool field guide</span><span class="line">L6 → L6</span></div>
+        <h2>Before you leave</h2>
+      </div>
+      
+    <div class="block">
+      <div class="rowhead edited">edited paragraph <span class="line">L8 → L8</span></div>
+      <div class="inline diff">Meet the watch leader at <del>07:30</del><ins>06:45</ins>. Bring <del>2</del><ins>3</ins> sample jars per pair.</div>
+      <div class="split"><div class="diff">Meet the watch leader at <del>07:30</del>. Bring <del>2</del> sample jars per pair.</div>
+        <div class="diff">Meet the watch leader at <ins>06:45</ins>. Bring <ins>3</ins> sample jars per pair.</div></div>
+      <p class="signal"><strong>Numbers</strong><code>07:30, 2 → 06:45, 3</code></p>
+    </div>
+    <div class="block">
+      <div class="rowhead edited">edited paragraph <span class="line">L10 → L10</span></div>
+      <div class="inline diff">Check the [tide table](https://harbor.example/<del>tides</del><ins>stations/cove</ins>) before leaving the station.</div>
+      <div class="split"><div class="diff">Check the [tide table](https://harbor.example/<del>tides</del>) before leaving the station.</div>
+        <div class="diff">Check the [tide table](https://harbor.example/<ins>stations/cove</ins>) before leaving the station.</div></div>
+      <p class="signal"><strong>Links</strong><code>https://harbor.example/tides → https://harbor.example/stations/cove</code></p>
+    </div>
+    <div class="block">
+      <div class="rowhead added">added paragraph <span class="line">— → L12</span></div>
+      <div class="inline diff"><ins>Pack a spare scale card in the outside pocket.</ins></div>
+      <div class="split"><div class="diff"></div>
+        <div class="diff"><ins>Pack a spare scale card in the outside pocket.</ins></div></div>
+      
+    </div>
+    </article>
+    <article id="section-4" data-tags="structure">
+      <div class="sectionhead">
+        <div class="meta"><span class="sectionno">§ 04 · Tidepool field guide</span><span class="line">L18 → L14</span></div>
+        <h2>Photographing a pool</h2><div class="chips"><span class="moved">Moved</span></div><p class="motion">↳ Section 4 → 3</p>
+      </div>
+      
+    </article>
+    <article id="section-5" data-tags="structure">
+      <div class="sectionhead">
+        <div class="meta"><span class="sectionno">§ 05 · Tidepool field guide</span><span class="line">L12 → L18</span></div>
+        <h2><del>At</del><ins>Reading</ins> the reef</h2><div class="chips"><span class="renamed">Renamed</span></div>
+      </div>
+      
+    <div class="block">
+      <div class="rowhead edited">edited paragraph <span class="line">L16 → L22</span></div>
+      <div class="inline diff">Note the <del>shelter</del><ins>depth</ins> of the pool and the direction of the swell.</div>
+      <div class="split"><div class="diff">Note the <del>shelter</del> of the pool and the direction of the swell.</div>
+        <div class="diff">Note the <ins>depth</ins> of the pool and the direction of the swell.</div></div>
+      
+    </div>
+    </article>
+    <article id="section-6" data-tags="structure">
+      <div class="sectionhead">
+        <div class="meta"><span class="sectionno">§ 06 · Tidepool field guide</span><span class="line">L24 → L24</span></div>
+        <h2>The return walk</h2>
+      </div>
+      
+    <div class="block">
+      <div class="rowhead moved">moved paragraph <span class="line">L28 → L26</span></div>
+      <div class="inline diff">Seal the notebook in a dry bag.</div>
+      <div class="split"><div class="diff">Seal the notebook in a dry bag.</div>
+        <div class="diff">Seal the notebook in a dry bag.</div></div>
+      <p class="motion">↳ Block 2 → 1</p>
+    </div>
+    <div class="block">
+      <div class="rowhead edited">edited paragraph <span class="line">L26 → L28</span></div>
+      <div class="inline diff">Follow the painted stakes <del>through</del><ins>around</ins> the dune grass.</div>
+      <div class="split"><div class="diff">Follow the painted stakes <del>through</del> the dune grass.</div>
+        <div class="diff">Follow the painted stakes <ins>around</ins> the dune grass.</div></div>
+      
+    </div>
+    </article>
+    <article id="section-7" data-tags="code structure">
+      <div class="sectionhead">
+        <div class="meta"><span class="sectionno">§ 07 · Tidepool field guide</span><span class="line">L30 → L30</span></div>
+        <h2>Archive the survey</h2>
+      </div>
+      
+    <div class="block">
+      <div class="rowhead moved">moved paragraph <span class="line">L22 → L32</span></div>
+      <div class="inline diff">Write the frame numbers in the margin of your notebook.</div>
+      <div class="split"><div class="diff">Write the frame numbers in the margin of your notebook.</div>
+        <div class="diff">Write the frame numbers in the margin of your notebook.</div></div>
+      <p class="motion">↳ From Tidepool field guide / Photographing a pool · block 2</p>
+    </div>
+    <div class="block">
+      <div class="rowhead edited">edited code <span class="line">L34–36 → L36–38</span></div>
+      <div class="inline diff code">```sh
+survey pack --site cove --quality <del>80</del><ins>95</ins>
+```</div>
+      <div class="split"><div class="diff code">```sh
+survey pack --site cove --quality <del>80</del>
+```</div>
+        <div class="diff code">```sh
+survey pack --site cove --quality <ins>95</ins>
+```</div></div>
+      
+    </div>
+    </article>
+    <article id="section-8" data-tags="links numbers structure">
+      <div class="sectionhead">
+        <div class="meta"><span class="sectionno">§ 08 · Tidepool field guide</span><span class="line">— → L40</span></div>
+        <h2>Hand in the keys</h2><div class="chips"><span class="added">Added</span></div>
+      </div>
+      
+    <div class="block">
+      <div class="rowhead added">added paragraph <span class="line">— → L42</span></div>
+      <div class="inline diff"><ins>Return the ring to the [station desk](https://harbor.example/desk) by 18:00.</ins></div>
+      <div class="split"><div class="diff"></div>
+        <div class="diff"><ins>Return the ring to the [station desk](https://harbor.example/desk) by 18:00.</ins></div></div>
+      <p class="signal"><strong>Numbers</strong><code>— → 18:00</code></p><p class="signal"><strong>Links</strong><code>— → https://harbor.example/desk</code></p>
+    </div>
+    </article>
+    <article id="section-9" data-tags="structure">
+      <div class="sectionhead">
+        <div class="meta"><span class="sectionno">§ 09 · Tidepool field guide</span><span class="line">L38 → —</span></div>
+        <h2>Spare keys</h2><div class="chips"><span class="removed">Removed</span></div>
+      </div>
+      
+    <div class="block">
+      <div class="rowhead removed">removed paragraph <span class="line">L40 → —</span></div>
+      <div class="inline diff"><del>Collect the spare key from the café next door.</del></div>
+      <div class="split"><div class="diff"><del>Collect the spare key from the café next door.</del></div>
+        <div class="diff"></div></div>
+      
+    </div>
+    </article></section><section class="file" id="file-5"><div class="selection"><strong>station/contact.md → station/desk.md</strong><span class="status renamed">Renamed</span></div><p class="hint">No editorial changes. The normalized sections and blocks match.</p></section>
+      </main>
+    </div>
+  <footer>Inkdiff &nbsp; · &nbsp; Soft line wraps are ignored. A moved block can also be edited.</footer>
+</div>
+<script>
+(() => {
+  const all = q => Array.from(document.querySelectorAll(q));
+  const get = id => document.getElementById(id);
+  get('print').onclick = () => window.print();
+  const files = all('.file');
+  if (!files.length) return;
+  const links = all('nav a');
+  const tags = all('[data-filter]');
+  const views = all('[data-view]');
+  const field = get('search');
+  const box = get('editorial');
+  const current = () => files.filter(f => !f.hidden);
+  const sections = files.map(f => Array.from(f.querySelectorAll('article')));
+  const paths = files.map(f => f.querySelector('.selection').textContent.toLowerCase());
+  let tag = 'all', requested = null;
+  function mark() {
+    const shown = current();
+    const bottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+    if (!bottom) requested = null;
+    const active = requested || shown.filter(f => f.getBoundingClientRect().top <= 100).pop() || shown[0];
+    links.forEach(a => a.setAttribute('aria-current', String(a.hash === '#' + active?.id)));
+    return active;
+  }
+  function filter() {
+    const term = field.value.trim().toLowerCase();
+    requested = null;
+    tags.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.filter === tag)));
+    files.forEach((file,i) => {
+      const path = paths[i].includes(term);
+      const articles = sections[i];
+      const any = tag === 'all';
+      articles.forEach(el => {
+        const matches = any || el.dataset.tags.split(' ').includes(tag);
+        el.hidden = !matches || !(path || el.textContent.toLowerCase().includes(term));
+      });
+      const visible = articles.filter(el => !el.hidden).length;
+      const pathOnly = articles.length === 0 && any && path && !box.checked;
+      file.hidden = links[i].hidden = !visible && !pathOnly;
+      if (articles.length) file.querySelector('.shown').textContent = visible + ' of ' + articles.length;
+    });
+    get('shown').textContent = current().length + ' of ' + files.length;
+    get('none').hidden = current().length > 0;
+    mark();
+  }
+  const start = () => document.querySelector('.tree').scrollIntoView();
+  function reset() {tag = 'all'; field.value = ''; box.checked = false; filter();}
+  get('clear').onclick = () => {reset(); start(); field.focus();};
+  field.oninput = () => {filter(); if (window.scrollY > document.querySelector('.tree').offsetTop) start();};
+  box.onchange = () => {filter(); start();};
+  tags.forEach(b => {b.onclick = () => {tag = b.dataset.filter; filter(); start();};});
+  views.forEach(b => {b.onclick = () => {
+    document.body.dataset.mode = b.dataset.view;
+    views.forEach(v => v.setAttribute('aria-pressed', String(v === b)));
+  };});
+  links.forEach((a,i) => {a.onclick = () => {
+    requested = files[i]; requestAnimationFrame(mark);
+  };});
+  window.addEventListener('hashchange', () => {
+    const file = files.find(f => '#' + f.id === location.hash);
+    if (file?.hidden) {reset(); file.scrollIntoView();}
+  });
+  window.addEventListener('scroll', mark, {passive:true});
+  document.addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.target === field) return;
+    if (e.key === '/') {e.preventDefault(); field.focus(); return;}
+    if (!['j','k'].includes(e.key)) return;
+    const visible = current();
+    const target = visible[visible.indexOf(mark()) + (e.key === 'j' ? 1 : -1)];
+    if (target) {requested = target; target.scrollIntoView(); mark();}
+  });
+  document.documentElement.classList.add('js');
+  filter();
+})();
+</script>
+</body></html>
