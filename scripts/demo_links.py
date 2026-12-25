@@ -75,7 +75,7 @@ def _guide(*platforms):
     return "".join(f"# {name}\n\n## Setup\n\nInstall on {name}.\n\n" for name in platforms)
 
 
-def build(repo, output, *, retargeted=False, fmt="html", revisions=None, mode="--links"):
+def build(repo, output, *, retargeted=False, edited_context=False, fmt="html", revisions=None, mode="--links"):
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
                GIT_AUTHOR_DATE="2026-01-15T12:00:00Z", GIT_COMMITTER_DATE="2026-01-15T12:00:00Z")
@@ -89,13 +89,17 @@ def build(repo, output, *, retargeted=False, fmt="html", revisions=None, mode="-
 
     git("init", "-q")
     commits = (("Station handbook", BASE), ("Update the visitor guide", CHANGES))
-    if retargeted:
+    if retargeted or edited_context:
+        link = "[Set up on macOS](guide.md#setup-1)"
+        edits = {"guide.md": _guide("Windows", "Linux", "macOS")}
+        if edited_context:
+            edits["README.md"] = f"Before downloading, see {link} for prerequisites.\n"
         commits = (
             ("Write installation guide", {
-                "README.md": "[Set up on macOS](guide.md#setup-1)\n",
+                "README.md": link + "\n",
                 "guide.md": _guide("Linux", "macOS"),
             }),
-            ("Add Windows instructions", {"guide.md": _guide("Windows", "Linux", "macOS")}),
+            ("Add Windows instructions", edits),
         )
     for message, files in (revisions or commits):
         for name, body in files.items():
@@ -117,11 +121,14 @@ def build(repo, output, *, retargeted=False, fmt="html", revisions=None, mode="-
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--retargeted", action="store_true", help="show a surviving link to the wrong section")
+    example = parser.add_mutually_exclusive_group()
+    example.add_argument("--retargeted", action="store_true", help="show a surviving link to the wrong section")
+    example.add_argument("--edited-context", action="store_true", help="also edit prose surrounding the link")
     parser.add_argument("-f", "--format", choices=("html", "text", "json", "patch"), default="html")
     parser.add_argument("-o", "--output", type=Path, help="new file (default links.html for HTML, stdout otherwise)")
     args = parser.parse_args()
     if not args.output and args.format == "html":
         args.output = Path("links.html")
     with TemporaryDirectory() as directory:
-        raise SystemExit(build(Path(directory), args.output, retargeted=args.retargeted, fmt=args.format))
+        raise SystemExit(build(Path(directory), args.output, retargeted=args.retargeted,
+                               edited_context=args.edited_context, fmt=args.format))

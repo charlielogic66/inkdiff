@@ -4,15 +4,8 @@ from collections import defaultdict
 from difflib import unified_diff
 
 from .gitreview import _blobs
-from .links import _tree
+from .links import _safe_path, _tree
 from .terminal import printable
-
-
-def _safe_path(name):
-    # Avoid quoting rules for ambiguous Git filenames in unified headers.
-    return (name.isprintable() and not name.endswith(" ") and '"' not in name
-            and "\\" not in name and all(part.casefold() not in {"", ".", "..", ".git"}
-                                          for part in name.split("/")))
 
 
 def _diff(source, text, rows):
@@ -46,7 +39,8 @@ def render_patch(repo, report):
     groups = defaultdict(list)
     skipped = len(report["retargeted"])
     for row in report["retargeted"]:
-        if row["destination_column"] and _safe_path(row["source"]):
+        if (row.get("patchable", True) and row["confidence"] == "high"
+                and row["destination_column"] and _safe_path(row["source"])):
             groups[row["source"]].append(row)
     if not groups:
         return "", skipped

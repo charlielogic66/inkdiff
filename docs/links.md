@@ -56,7 +56,7 @@ The match key consists of the source path, link or image kind, resolved target p
 
 Repeated matches pair in document order. Adding a duplicate can make the last occurrence look new. Inkdiff follows [Git's source rename detection](git.md#understand-the-file-list) and adjusts self-links to a renamed source. A change to the directory of a relative link can change its resolved target. A heavy rewrite may prevent Git from pairing the old and new source paths.
 
-The separate `retargeted` group contains links that resolved successfully in both trees. These have stricter [matching rules](retargeted.md#when-inkdiff-suggests-a-fix). Each reported line points to the use in the head commit.
+The separate `retargeted` group contains links that resolved successfully in both trees. These have stricter [matching rules](retargeted.md#when-inkdiff-suggests-a-fix). Each reported line points to the use in the head commit. In 0.5, a unique unchanged inline link surrounded by edited prose can produce a **Review only** finding. The `retargeted-links` gate includes these findings. Patch output excludes them.
 
 ## What the checker can resolve
 
@@ -95,14 +95,14 @@ for row in report["new"]:
     print(row["source"], row["line"], row["reason"], row["destination"])
 for row in report["retargeted"]:
     print(row["source"], row["line"], row["before"]["path"], row["after"]["path"],
-          row["suggested_destination"])
+          row["suggested_destination"], row["patchable"], row["patch_reason"])
 ```
 
 The Python return value is the JSON report. The top level contains `kind` equal to `"links"`, `schema_version` equal to `1`, full commit IDs in `before_commit` and `after_commit`, and the normalized `exclude_sources` list. The Boolean `changed` is true exactly when `new` is nonempty.
 
 - `summary` contains `before_files` and `after_files` for audited Markdown sources, `before_excluded` and `after_excluded` for skipped sources, and `before_links` and `after_links` for local occurrences checked. `new`, `existing`, `fixed` and `retargeted` give the lengths of the corresponding top-level arrays. Reports before 0.4 omit both `retargeted` fields.
 - Each array contains rows ordered by source path and source line. The one-based `line` points to the use. The `source` and `target` paths are repository-relative. An outside target retains leading `..` components. The `destination` preserves percent encoding and query text after Markdown or HTML unescaping. `fragment` is decoded without the leading hash, or an empty string. `kind` is `link` or `image`. The `reason` values are listed above.
-- Each [retargeted row](retargeted.md#read-the-json) adds `before`, `after`, `suggested_fragment`, `suggested_destination`, `suggested_line`, `destination_column` and `confidence`. A report with only retargeted links has `changed: false`. Read `summary.retargeted` to check for these findings.
+- Each [retargeted row](retargeted.md#read-the-json) adds `before`, `after`, `suggested_fragment`, `suggested_destination`, `suggested_line`, `destination_column` and `confidence`. Since 0.5, `source_match`, `patchable` and `patch_reason` describe the evidence and patch decision. A report with only retargeted links has `changed: false`. Read `summary.retargeted` to check for these findings.
 
 For example, this finding comes from the [field station report](link-review.md).
 

@@ -9,6 +9,7 @@ import re
 from unicodedata import category
 
 from .markdown import _FENCE, _ITEM, parse
+from .terminal import printable
 from .text import _code_spans, _destination_end
 
 
@@ -28,6 +29,9 @@ class Document:
     link_lines: dict[int, str]
     # Map occurrence index to the one-based column of a literal inline URL.
     inline_columns: dict[int, int]
+    # Complete parsed inline links, including the original label syntax.
+    inline_tokens: dict[int, str]
+    safe_text: bool
 
 
 _QUOTE = re.compile(r"^(?: {0,3}>[ \t]?)+")
@@ -179,9 +183,9 @@ def _links(line, definitions, anchors=None, following=""):
                 if name == "a" and attrs.get("name"):
                     anchors.add(attrs["name"])
             if name == "a" and attrs.get("href"):
-                yield pos, tag.end(), "link", attrs["href"].strip()
+                yield pos, tag.end(), "link", attrs["href"].strip(), None
             elif name == "img" and attrs.get("src"):
-                yield pos, tag.end(), "image", attrs["src"].strip()
+                yield pos, tag.end(), "image", attrs["src"].strip(), None
             pos = tag.end()
             continue
         if char == "[" or line.startswith("![", pos):
@@ -196,7 +200,7 @@ def _links(line, definitions, anchors=None, following=""):
             if following and line.startswith("(", pos+1) and _SPACE.match(line, pos+2).end() == len(line):
                 text += following
             if dest := _suffix(text, start, pos, definitions):
-                yield pos + 1, dest[1], kind, dest[0]
+                yield pos + 1, dest[1], kind, dest[0], start
                 pos = dest[1]
                 continue
         pos += 1
@@ -205,7 +209,7 @@ def _links(line, definitions, anchors=None, following=""):
 def _slug(title, definitions):
     # Keep the displayed labels and code contents, without destination text.
     parts, start = [], 0
-    for pos, end, _, _ in _links(_mask_code(title), definitions):
+    for pos, end, _, _, _ in _links(_mask_code(title), definitions):
         parts.append(title[start:pos])
         start = end
     text = _TAG.sub("", "".join(parts) + title[start:])
@@ -214,7 +218,8 @@ def _slug(title, definitions):
 
 
 def read_document(markdown: str) -> Document:
-    original = markdown.removeprefix("\ufeff").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    normalized = markdown.removeprefix("\ufeff").replace("\r\n", "\n")
+    original = normalized.replace("\r", "\n").split("\n")
     text = _prose(original)
     # Restrict matching backticks to their paragraph. Preserve the original
     # headings separately so code such as `--help` contributes to the slug.
@@ -229,12 +234,15 @@ def read_document(markdown: str) -> Document:
     masked = _LITERAL.sub(lambda m: "\n" * m[0].count("\n"), masked).split("\n")
     definitions = _definitions(masked)
     anchors, links = set(), []
-    link_lines, inline_columns = {}, {}
+    link_lines, inline_columns, inline_tokens = {}, {}, {}
     for number, line in enumerate(masked, 1):
         if "[" in line or "<" in line:
             following = masked[number] if number < len(masked) else ""
-            for start, end, kind, destination in _links(line, definitions, anchors, following):
+            for start, end, kind, destination, opening in _links(line, definitions, anchors, following):
                 raw = link_lines[number] = original[number - 1]
+                if (kind == "link" and opening is not None and end <= len(line)
+                        and line.startswith("(", start) and "#" in destination):
+                    inline_tokens[len(links)] = line[opening:end]
                 # The parser strips quotes, comments and inline examples. Only
                 # trust offsets if the line survived intact, including escapes.
                 if raw == line and line[start:end] == f"({destination})":
@@ -265,4 +273,5 @@ def read_document(markdown: str) -> Document:
     counts = Counter(paths)
     unique = {slug: heading for slug, (path, heading) in generated.items()
               if slug not in anchors and counts[path] == 1 and all(path)}
-    return Document(anchors.union(taken), links, unique, link_lines, inline_columns)
+    return Document(anchors.union(taken), links, unique, link_lines, inline_columns, inline_tokens,
+                    printable(normalized) == normalized)

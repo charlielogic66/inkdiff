@@ -128,8 +128,33 @@ def _shifted_anchors(before, after):
 
 
 def _uses(doc):
-    return Counter((doc.link_lines[line], destination)
-                   for line, kind, destination in doc.links if kind == "link")
+    lines = Counter((doc.link_lines[line], destination)
+                    for line, kind, destination in doc.links if kind == "link")
+    counts = Counter(doc.inline_tokens.values())
+    # Count all parsed occurrences, even ones whose source offsets could not
+    # be verified. Never disambiguate a repeated link by order or distance.
+    unique = {token for index, token in doc.inline_tokens.items()
+              if counts[token] == 1 and index in doc.inline_columns}
+    return lines, unique
+
+
+def _safe_path(name):
+    # Avoid quoting rules for ambiguous Git filenames in unified headers.
+    return (name.isprintable() and not name.endswith(" ") and '"' not in name
+            and "\\" not in name and all(part.casefold() not in {"", ".", "..", ".git"}
+                                          for part in name.split("/")))
+
+
+def _patch_reason(source, doc, index, match):
+    if match == "unique-inline":
+        return "edited-context"
+    if index not in doc.inline_columns:
+        return "unverified-span"
+    if not _safe_path(source):
+        return "unsafe-path"
+    if not doc.safe_text:
+        return "unsafe-text"
+    return None
 
 
 def _retargeted(left, right, documents, exclusions):
@@ -148,7 +173,9 @@ def _retargeted(left, right, documents, exclusions):
             continue
         before, after = documents[left.documents[source]], documents[oid]
         if before is not after:
-            old_uses, new_uses = _uses(before), _uses(after)
+            old_uses, old_tokens = _uses(before)
+            new_uses, new_tokens = _uses(after)
+            paired = old_tokens & new_tokens
         for index, (line, kind, destination) in enumerate(after.links):
             if kind != "link" or "#" not in destination:
                 continue
@@ -159,16 +186,21 @@ def _retargeted(left, right, documents, exclusions):
             shift = shifts.get((target, fragment))
             if directory or not shift:
                 continue
-            # Keep an unchanged use even if it moved down the file. Skip
-            # intentional edits and repetitions that cannot be paired.
+            # Prefer an exact line, even if it moved. A unique intact link
+            # in rewritten prose warrants review, but the intent may differ.
+            match = "unchanged-line"
             if before is not after:
                 key = after.link_lines[line], destination
                 if old_uses[key] != new_uses[key]:
-                    continue
+                    if after.inline_tokens.get(index) not in paired:
+                        continue
+                    match = "unique-inline"
+            reason = _patch_reason(source, after, index, match)
             suggested = destination.partition("#")[0] + "#" + quote(shift["suggested_fragment"])
             rows.append(dict(source=source, line=line, kind=kind, destination=destination,
                              target=target, fragment=fragment, reason="retargeted-anchor",
-                             confidence="high", suggested_destination=suggested,
+                             source_match=match, confidence="high" if match == "unchanged-line" else "review",
+                             patchable=reason is None, patch_reason=reason, suggested_destination=suggested,
                              destination_column=after.inline_columns.get(index), **shift))
     return rows
 

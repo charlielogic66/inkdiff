@@ -2,7 +2,7 @@
 
 from .html import _page, _safe
 from .page import CSS
-from .terminal import counts, path
+from .terminal import counts, patch_note, path
 
 _STATES = {"new": "New", "retargeted": "Retargeted", "existing": "Pre-existing", "fixed": "Fixed"}
 _REASONS = {
@@ -224,12 +224,20 @@ def _finding(state, issue):
     revision = "head"
     caption = "What to check"
     details = ""
+    row_title = title
     if state == "retargeted":
         old, new = issue["before"], issue["after"]
+        confidence = " · High confidence" if issue["confidence"] == "high" else ""
+        caption = patch_note(issue)
+        row_title = "Patch available" if issue.get("patchable") else "Review only"
+        if issue.get("patch_reason") == "edited-context":
+            advice = ("This inline link appears once in each revision. The surrounding text changed. "
+                      "Check whether the author still intended the original section. "
+                      "Inkdiff leaves this suggestion out of the patch.")
         details = f"""
         <div><dt class="kicker">Base section · L{int(old["line"])}</dt><dd>{_literal(path(old))}</dd></div>
         <div><dt class="kicker">Head section · L{int(new["line"])}</dt><dd>{_literal(path(new))}</dd></div>
-        <div><dt class="kicker">Suggested destination · L{int(issue["suggested_line"])} · High confidence</dt>
+        <div><dt class="kicker">Suggested destination · L{int(issue["suggested_line"])}{confidence}</dt>
           <dd>{_literal(issue["suggested_destination"])}</dd></div>"""
     if state == "fixed":
         revision = "base"
@@ -238,7 +246,7 @@ def _finding(state, issue):
                   "repaired, or the link itself may have changed or been removed.")
     row = f"""
       <button class="{state}">
-        <span class="row"><strong>{source}</strong><small><span>{_STATES[state]} · </span>{title}</small></span>
+        <span class="row"><strong>{source}</strong><small><span>{_STATES[state]} · </span>{row_title}</small></span>
         <code>{dest}</code>
       </button>"""
     card = f"""

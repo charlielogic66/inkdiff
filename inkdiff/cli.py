@@ -65,7 +65,7 @@ def main(argv=None):
         "--format",
         choices=("text", "json", "html", "patch"),
         default="text",
-        help="report format (default text). With --links, patch suggests inline anchor fixes",
+        help="report format (default text). With --links, patch suggests fixes on unchanged lines only",
     )
     parser.add_argument("-o", "--output", type=Path, help="write to a new file instead of stdout")
     parser.add_argument("--summary", action="store_true", help="short text report")
@@ -115,7 +115,8 @@ def main(argv=None):
 
             output, skipped = render_patch(args.repo or Path.cwd(), report)
             if skipped:
-                print(f"Inkdiff skipped {skipped} retargeted link(s). Review them with -f text.",
+                print(f"Inkdiff skipped {skipped} retargeted link{'s' if skipped != 1 else ''}. "
+                      "Check the reason with -f text.",
                       file=sys.stderr)
         elif args.format == "html":
             if args.links:

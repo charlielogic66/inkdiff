@@ -30,6 +30,19 @@ def counts(n, noun):
     return f"{n} {noun}{'' if n == 1 else 's'}"
 
 
+def patch_note(entry):
+    """Explain why a retargeted link does or does not appear in patch output."""
+    if entry.get("patchable"):
+        return "Patch available"
+    reason = {
+        "edited-context": "surrounding text changed",
+        "unverified-span": "no verified inline destination",
+        "unsafe-path": "unsupported file name",
+        "unsafe-text": "control characters or CR-only lines",
+    }.get(entry.get("patch_reason"))
+    return f"Review only · {reason}" if reason else "Review only"
+
+
 def render_links_text(report: dict, *, color=False, width=90, summary_only=False) -> str:
     def literal(value):
         return printable(value).replace("\t", r"\t").replace("\n", r"\n")
@@ -42,6 +55,9 @@ def render_links_text(report: dict, *, color=False, width=90, summary_only=False
         f"Broken links  {totals['new']} new  ·  {totals['existing']} existing  ·  {totals['fixed']} fixed",
         f"Retargeted links  {totals.get('retargeted', 0)}",
     ]
+    if report.get("retargeted"):
+        eligible = sum(bool(row.get("patchable")) for row in report["retargeted"])
+        lines[-1] += f"  ·  {eligible} patchable  ·  {len(report['retargeted']) - eligible} review only"
     if report["exclude_sources"]:
         paths = ", ".join(literal(path) for path in report["exclude_sources"])
         lines.append(f"Excluded sources  {totals['before_excluded']} → {totals['after_excluded']}  ·  {paths}")
@@ -57,11 +73,12 @@ def render_links_text(report: dict, *, color=False, width=90, summary_only=False
                              f"{entry['kind']} → {literal(entry['destination'])}")
                 if group == "retargeted":
                     old, new = entry["before"], entry["after"]
+                    confidence = "  ·  high confidence" if entry["confidence"] == "high" else ""
                     lines.extend((
                         f"    Base  {literal(path(old))}  ·  {location(old)}",
                         f"    Head  {literal(path(new))}  ·  {location(new)}",
-                        f"    Suggested  {literal(entry['suggested_destination'])}"
-                        f"  ·  L{entry['suggested_line']}  ·  high confidence",
+                        f"    Suggested  {literal(entry['suggested_destination'])}  ·  L{entry['suggested_line']}",
+                        f"    {patch_note(entry)}{confidence}",
                     ))
     return "\n".join(lines)
 
